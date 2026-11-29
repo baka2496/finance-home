@@ -3108,6 +3108,100 @@ def _fetch_binance_spot_snapshot(
     )
 
 
+def _binance_nonzero(value: Any) -> bool:
+    return decimal_value(value) != ZERO
+
+
+def binance_wallet_diagnostics(db: Session, account: Account) -> dict[str, Any]:
+    """Read-only, per-wallet view of what Binance reports for one account.
+
+    Used to explain a mismatch between the holdings list and Binance's own
+    account total. It only reads balances with the stored read-only key, never
+    changes data, and returns no credentials. Each source is fetched on its own
+    so one unavailable endpoint (for example margin not enabled) is just noted.
+    """
+    encrypted_key = _get_setting_value(db, _binance_setting_key(account.id, "api_key"))
+    encrypted_secret = _get_setting_value(db, _binance_setting_key(account.id, "api_secret"))
+    if not encrypted_key or not encrypted_secret:
+        raise ValueError("這個交易所帳戶尚未連接幣安")
+    api_key = _clean_binance_credential(decrypt_credential(encrypted_key))
+    api_secret = _clean_binance_credential(decrypt_credential(encrypted_secret))
+    headers = {"Accept": "application/json", "User-Agent": "FinanceHome/1.0", "X-MBX-APIKEY": api_key}
+    sources: dict[str, Any] = {}
+
+    def keep(rows: Any, fields: tuple[str, ...]) -> list[dict[str, str]]:
+        kept: list[dict[str, str]] = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            values = {field: str(row.get(field)) for field in fields if row.get(field) is not None}
+            if any(_binance_nonzero(row.get(field)) for field in fields if field != "asset"):
+                kept.append(values)
+        return kept
+
+    with httpx.Client(timeout=20, follow_redirects=True, headers=headers) as client:
+        server_time = int(_binance_response_payload(client.get("https://api.binance.com/api/v3/time")).get("serverTime"))
+        offset = server_time - int(time.time() * 1000)
+
+        def signed(method: str, url: str, *params: tuple[str, str]) -> Any:
+            query = _binance_signed_query(api_secret, int(time.time() * 1000) + offset, *params)
+            response = client.request(method, f"{url}?{query}")
+            return _binance_response_payload(response)
+
+        def read(name: str, method: str, url: str, *params: tuple[str, str], shape) -> None:
+            try:
+                sources[name] = shape(signed(method, url, *params))
+            except BinanceRateLimitError:
+                sources[name] = {"error": "rate_limited"}
+                raise
+            except (ValueError, httpx.HTTPError) as exc:
+                sources[name] = {"error": str(exc)[:160]}
+
+        read("all_wallets", "GET", "https://api.binance.com/sapi/v1/asset/wallet/balance",
+             ("quoteAsset", "USDT"), ("needBalanceDetail", "true"),
+             shape=lambda payload: [
+                 {
+                     "wallet": str(item.get("walletName")),
+                     "active": item.get("activate"),
+                     "balance_usdt": str(item.get("balance")),
+                     "assets": keep(item.get("assetBalances"), ("asset", "free", "locked", "freeze", "withdrawing")),
+                 }
+                 for item in (payload if isinstance(payload, list) else [])
+                 if isinstance(item, dict)
+                 and (_binance_nonzero(item.get("balance")) or item.get("assetBalances"))
+             ])
+        read("spot", "GET", "https://api.binance.com/api/v3/account", ("omitZeroBalances", "true"),
+             shape=lambda payload: keep((payload or {}).get("balances"), ("asset", "free", "locked")))
+        read("funding", "POST", "https://api.binance.com/sapi/v1/asset/get-funding-asset",
+             shape=lambda payload: keep(payload, ("asset", "free", "locked", "freeze", "withdrawing")))
+        read("cross_margin", "GET", "https://api.binance.com/sapi/v1/margin/account",
+             shape=lambda payload: {
+                 "total_net_asset_btc": str((payload or {}).get("totalNetAssetOfBtc")),
+                 "assets": keep((payload or {}).get("userAssets"), ("asset", "free", "locked", "borrowed", "interest", "netAsset")),
+             })
+        read("simple_earn_flexible", "GET", "https://api.binance.com/sapi/v1/simple-earn/flexible/position", ("size", "100"),
+             shape=lambda payload: keep((payload or {}).get("rows"), ("asset", "totalAmount")))
+        read("simple_earn_locked", "GET", "https://api.binance.com/sapi/v1/simple-earn/locked/position", ("size", "100"),
+             shape=lambda payload: keep((payload or {}).get("rows"), ("asset", "amount")))
+        read("usdm_futures", "GET", "https://fapi.binance.com/fapi/v2/balance",
+             shape=lambda payload: keep(payload, ("asset", "balance", "crossUnPnl")))
+        read("coinm_futures", "GET", "https://dapi.binance.com/dapi/v1/balance",
+             shape=lambda payload: keep(payload, ("asset", "balance", "crossUnPnl")))
+
+    stored = [
+        {
+            "symbol": position.symbol,
+            "market": position.market,
+            "name": position.name,
+            "quantity": str(position.quantity),
+        }
+        for position in db.scalars(
+            select(Position).where(Position.account_id == account.id, Position.archived.is_(False))
+        ).all()
+    ]
+    return {"account_id": account.id, "sources": sources, "stored_positions": stored}
+
+
 BINANCE_STOCK_MISSING_SYNCS_TO_RETIRE = 2
 
 

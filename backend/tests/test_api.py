@@ -4,6 +4,7 @@ import io
 import json
 from datetime import date, datetime, timedelta, timezone
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -2840,3 +2841,62 @@ def test_binance_sold_stock_leaves_holdings_after_two_confirmed_empty_syncs(
     assert sync_symbols() == []
     # And it stays gone.
     assert sync_symbols() == []
+
+
+def test_binance_diagnostics_lists_every_wallet_read_only(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # 2026-11-29: the Bitcoin quantity on the investments page was worth more than
+    # Binance's own account total. The diagnostics show each wallet separately.
+    monkeypatch.setenv("FINANCE_CREDENTIAL_SECRET", "test-credential-secret")
+    client.post("/api/fx/manual", json={"currency": "USD", "rate_date": date.today().isoformat(), "rate_to_twd": 32})
+    account_id = client.post("/api/accounts", json={
+        "name": "幣安交易所", "institution": "Binance", "account_type": "crypto", "nature": "asset",
+        "currency": "TWD", "is_liquid": True, "opening_balance": 0, "opening_date": date.today().isoformat(),
+    }).json()["id"]
+    assert client.get(f"/api/exchanges/binance/{account_id}/diagnostics").status_code == 422
+
+    monkeypatch.setattr(services_module, "_fetch_binance_spot_snapshot", lambda *_a, **_k: (
+        [], {}, services_module.Decimal("0"), [], {}, [], [], [], [],
+    ))
+    assert client.post("/api/exchanges/binance/connect", json={
+        "account_id": account_id, "api_key": "read-only-key", "api_secret": "read-only-secret",
+    }).status_code == 200
+
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        assert request.headers["X-MBX-APIKEY"] == "read-only-key"
+        path = request.url.path
+        if path == "/api/v3/time":
+            return httpx.Response(200, json={"serverTime": 1_700_000_000_000})
+        if path == "/sapi/v1/asset/wallet/balance":
+            return httpx.Response(200, json=[
+                {"walletName": "Spot", "activate": True, "balance": "10", "assetBalances": [
+                    {"asset": "BTC", "free": "0.001", "locked": "0"}, {"asset": "DOGE", "free": "0", "locked": "0"}]},
+                {"walletName": "Cross Margin", "activate": True, "balance": "5", "assetBalances": [
+                    {"asset": "BTC", "free": "0.02", "locked": "0"}]},
+                {"walletName": "Options", "activate": False, "balance": "0", "assetBalances": []},
+            ])
+        if path == "/sapi/v1/margin/account":
+            return httpx.Response(200, json={"totalNetAssetOfBtc": "0.0001", "userAssets": [
+                {"asset": "USDT", "free": "0", "locked": "0", "borrowed": "1000", "interest": "1", "netAsset": "-1001"}]})
+        if path == "/sapi/v1/simple-earn/flexible/position":
+            return httpx.Response(400, json={"code": -1002, "msg": "not enabled"})
+        return httpx.Response(200, json=[] if "earn" not in path else {"rows": []})
+
+    real_client = httpx.Client
+    monkeypatch.setattr(services_module.httpx, "Client", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    response = client.get(f"/api/exchanges/binance/{account_id}/diagnostics")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    wallets = {item["wallet"]: item for item in body["sources"]["all_wallets"]}
+    assert set(wallets) == {"Spot", "Cross Margin"}
+    assert wallets["Spot"]["assets"] == [{"asset": "BTC", "free": "0.001", "locked": "0"}]
+    assert body["sources"]["cross_margin"]["assets"][0]["borrowed"] == "1000"
+    assert "error" in body["sources"]["simple_earn_flexible"]
+    assert all(method in {"GET", "POST"} for method, _ in seen)
+    assert ("POST", "/sapi/v1/asset/get-funding-asset") in seen
+    assert "read-only-secret" not in response.text and "read-only-key" not in response.text
