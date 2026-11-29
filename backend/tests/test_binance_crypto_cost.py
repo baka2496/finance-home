@@ -85,6 +85,7 @@ def test_crypto_snapshot_validates_cost_against_unified_and_spot_total(monkeypat
             ]
         elif path in {
             "/sapi/v1/asset/get-funding-asset", "/papi/v1/um/positionRisk",
+            "/fapi/v2/positionRisk", "/dapi/v1/positionRisk",
             "/fapi/v3/balance", "/dapi/v1/balance",
         }:
             payload = []

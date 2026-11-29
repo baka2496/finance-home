@@ -2869,42 +2869,70 @@ def _fetch_binance_spot_snapshot(
                     "暫時無法讀取 Binance 股票成交紀錄，既有股票持倉會先保留"
                 )
 
-        um_positions: list[dict[str, Any]] | None = None
-        try:
-            portfolio_timestamp = int(time.time() * 1000) + server_time_offset
-            portfolio_query = _binance_signed_query(api_secret, portfolio_timestamp)
-            portfolio_response = client.get(
-                f"https://papi.binance.com/papi/v1/um/positionRisk?{portfolio_query}",
-            )
-            portfolio_payload = _binance_response_payload(portfolio_response)
-            if isinstance(portfolio_payload, list):
-                um_positions = [
-                    item
-                    for item in portfolio_payload
-                    if isinstance(item, dict)
-                    and decimal_value(item.get("positionAmt")) != ZERO
-                ]
-        except (ValueError, httpx.HTTPError):
-            # Accounts that have not enabled Portfolio Margin use the regular
-            # USD-M Futures API instead of PAPI.
+        # 2026-11-29: Portfolio Margin's PAPI answers an empty list for a
+        # regular account instead of an error, so falling back only on errors
+        # skipped every USDⓈ-M contract. Ask every contract source and merge
+        # them; a source that cannot be read is simply left out.
+        def read_positions(url: str) -> list[dict[str, Any]] | None:
             try:
-                futures_timestamp = int(time.time() * 1000) + server_time_offset
-                futures_query = _binance_signed_query(api_secret, futures_timestamp)
-                futures_response = client.get(
-                    f"https://fapi.binance.com/fapi/v2/positionRisk?{futures_query}",
+                query = _binance_signed_query(
+                    api_secret, int(time.time() * 1000) + server_time_offset
                 )
-                futures_payload = _binance_response_payload(futures_response)
-                if isinstance(futures_payload, list):
-                    um_positions = [
-                        item
-                        for item in futures_payload
-                        if isinstance(item, dict)
-                        and decimal_value(item.get("positionAmt")) != ZERO
-                    ]
+                payload = _binance_response_payload(client.get(f"{url}?{query}"))
+            except BinanceRateLimitError:
+                raise
             except (ValueError, httpx.HTTPError):
-                wallet_warnings.append(
-                    "暫時無法讀取合約持倉，已保留上次同步資料"
-                )
+                return None
+            if not isinstance(payload, list):
+                return None
+            return [
+                item
+                for item in payload
+                if isinstance(item, dict) and decimal_value(item.get("positionAmt")) != ZERO
+            ]
+
+        position_sources = [
+            read_positions("https://papi.binance.com/papi/v1/um/positionRisk"),
+            read_positions("https://fapi.binance.com/fapi/v2/positionRisk"),
+        ]
+        um_positions: list[dict[str, Any]] | None = None
+        if any(source is not None for source in position_sources):
+            merged: dict[tuple[str, str], dict[str, Any]] = {}
+            for source in position_sources:
+                for item in source or []:
+                    key = (
+                        str(item.get("symbol") or "").upper(),
+                        str(item.get("positionSide") or "BOTH").upper(),
+                    )
+                    # The same contract can appear in both PAPI and FAPI for
+                    # a Portfolio Margin account; keep the first reading only.
+                    merged.setdefault(key, item)
+            um_positions = list(merged.values())
+        else:
+            wallet_warnings.append("暫時無法讀取合約持倉，已保留上次同步資料")
+
+        coinm_positions = read_positions("https://dapi.binance.com/dapi/v1/positionRisk")
+        if coinm_positions:
+            # COIN-M contracts are inverse: positionAmt counts contracts, and
+            # notionalValue is already in the base coin. Store the exposure in
+            # coins so value = quantity x mark price stays in USD.
+            for item in coinm_positions:
+                symbol = str(item.get("symbol") or "").upper()
+                contracts = decimal_value(item.get("positionAmt"))
+                coins = abs(decimal_value(item.get("notionalValue")))
+                base_asset = symbol.split("USD")[0] if "USD" in symbol else symbol
+                if coins <= ZERO:
+                    wallet_warnings.append(f"{symbol} 幣本位合約缺少名目價值，暫時無法列入")
+                    continue
+                um_positions = [*(um_positions or []), {
+                    "symbol": symbol,
+                    "positionAmt": str(coins if contracts > 0 else -coins),
+                    "entryPrice": item.get("entryPrice"),
+                    "markPrice": item.get("markPrice"),
+                    "positionSide": item.get("positionSide") or "BOTH",
+                    "baseAsset": base_asset,
+                    "_coin_margined": True,
+                }]
 
         if um_positions:
             try:
@@ -2918,6 +2946,8 @@ def _fetch_binance_spot_snapshot(
                     if isinstance(item, dict) and item.get("symbol")
                 }
                 for item in um_positions:
+                    if item.get("_coin_margined"):
+                        continue
                     info = contract_info.get(str(item.get("symbol")), {})
                     item["baseAsset"] = info.get("baseAsset")
                     item["contractType"] = info.get("contractType")
@@ -3187,6 +3217,17 @@ def binance_wallet_diagnostics(db: Session, account: Account) -> dict[str, Any]:
              shape=lambda payload: keep(payload, ("asset", "balance", "crossUnPnl")))
         read("coinm_futures", "GET", "https://dapi.binance.com/dapi/v1/balance",
              shape=lambda payload: keep(payload, ("asset", "balance", "crossUnPnl")))
+        position_fields = ("symbol", "positionAmt", "entryPrice", "markPrice", "unRealizedProfit", "notionalValue", "positionSide")
+        for name, url in (
+            ("portfolio_margin_contracts", "https://papi.binance.com/papi/v1/um/positionRisk"),
+            ("usdm_contracts", "https://fapi.binance.com/fapi/v2/positionRisk"),
+            ("coinm_contracts", "https://dapi.binance.com/dapi/v1/positionRisk"),
+        ):
+            read(name, "GET", url, shape=lambda payload: [
+                {field: str(row.get(field)) for field in position_fields if row.get(field) is not None}
+                for row in (payload if isinstance(payload, list) else [])
+                if isinstance(row, dict) and _binance_nonzero(row.get("positionAmt"))
+            ])
 
     stored = [
         {
