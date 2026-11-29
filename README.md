@@ -77,6 +77,8 @@ Secrets must be stored in platform environment variables with the Functions scop
 
 If the worker continues to receive HTTP 429 and no request reaches the Render application's access log, use the worker's response request IDs and timestamps to investigate the hosting provider's ingress limits. Do not change credentials, disable authentication, or assume that longer retries have fixed a persistent platform block. Existing manual synchronization remains available in Settings.
 
+A third scheduled function, `finance-keep-warm`, calls the backend's public `/api/health` every 10 minutes from 07:00 to 00:59 Taiwan time so the Render free plan does not put the backend to sleep while the app is in use. It sends no token. All scheduled work stays on Netlify: GitHub's scheduled workflows did not fire reliably for this repository, so `.github/workflows` holds CI only.
+
 ## Cloud login protection
 
 Hosted deployments are fail-closed. The Render service sets `FINANCE_REQUIRE_AUTH=true`, so the backend refuses to start unless both `FINANCE_APP_PASSWORD` and a separate, stable `FINANCE_AUTH_SECRET` are configured. All `/api/*` financial endpoints require a valid bearer token; only health checks, login/status, the separately authenticated automation endpoint, and the state-validated Gmail OAuth callback are public. The frontend `/privacy` and `/terms` pages also remain public.
