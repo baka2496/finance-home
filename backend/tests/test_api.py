@@ -4,6 +4,7 @@ import io
 import json
 from datetime import date, datetime, timedelta, timezone
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -780,7 +781,7 @@ def test_binance_contract_fetch_falls_back_to_regular_usdm_api(
             )
         if host == "fapi.binance.com" and path in {"/fapi/v3/balance", "/fapi/v2/balance"}:
             return real_response(200, json=[], request=request)
-        if host == "dapi.binance.com" and path == "/dapi/v1/balance":
+        if host == "dapi.binance.com" and path in {"/dapi/v1/balance", "/dapi/v1/positionRisk"}:
             return real_response(200, json=[], request=request)
         if host == "fapi.binance.com" and path == "/fapi/v1/exchangeInfo":
             return real_response(
@@ -1648,7 +1649,7 @@ def test_binance_funding_bstock_cost_history_is_read_without_spot_balance(
             payload = [{"tokenizedAsset": "MSTRB", "underlyingAsset": "MSTR"}]
         elif path == "/sapi/v1/equity/trade/history":
             payload = {"rows": [], "total": 0}
-        elif path in {"/papi/v1/um/positionRisk", "/fapi/v3/balance", "/dapi/v1/balance"}:
+        elif path in {"/papi/v1/um/positionRisk", "/fapi/v2/positionRisk", "/dapi/v1/positionRisk", "/fapi/v3/balance", "/dapi/v1/balance"}:
             payload = []
         elif path == "/api/v3/ticker/price":
             # Cost retrieval should work even when the token quote is absent.
@@ -2840,3 +2841,117 @@ def test_binance_sold_stock_leaves_holdings_after_two_confirmed_empty_syncs(
     assert sync_symbols() == []
     # And it stays gone.
     assert sync_symbols() == []
+
+
+def test_binance_diagnostics_lists_every_wallet_read_only(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # 2026-11-29: the Bitcoin quantity on the investments page was worth more than
+    # Binance's own account total. The diagnostics show each wallet separately.
+    monkeypatch.setenv("FINANCE_CREDENTIAL_SECRET", "test-credential-secret")
+    client.post("/api/fx/manual", json={"currency": "USD", "rate_date": date.today().isoformat(), "rate_to_twd": 32})
+    account_id = client.post("/api/accounts", json={
+        "name": "幣安交易所", "institution": "Binance", "account_type": "crypto", "nature": "asset",
+        "currency": "TWD", "is_liquid": True, "opening_balance": 0, "opening_date": date.today().isoformat(),
+    }).json()["id"]
+    assert client.get(f"/api/exchanges/binance/{account_id}/diagnostics").status_code == 422
+
+    monkeypatch.setattr(services_module, "_fetch_binance_spot_snapshot", lambda *_a, **_k: (
+        [], {}, services_module.Decimal("0"), [], {}, [], [], [], [],
+    ))
+    assert client.post("/api/exchanges/binance/connect", json={
+        "account_id": account_id, "api_key": "read-only-key", "api_secret": "read-only-secret",
+    }).status_code == 200
+
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        assert request.headers["X-MBX-APIKEY"] == "read-only-key"
+        path = request.url.path
+        if path == "/api/v3/time":
+            return httpx.Response(200, json={"serverTime": 1_700_000_000_000})
+        if path == "/sapi/v1/asset/wallet/balance":
+            return httpx.Response(200, json=[
+                {"walletName": "Spot", "activate": True, "balance": "10", "assetBalances": [
+                    {"asset": "BTC", "free": "0.001", "locked": "0"}, {"asset": "DOGE", "free": "0", "locked": "0"}]},
+                {"walletName": "Cross Margin", "activate": True, "balance": "5", "assetBalances": [
+                    {"asset": "BTC", "free": "0.02", "locked": "0"}]},
+                {"walletName": "Options", "activate": False, "balance": "0", "assetBalances": []},
+            ])
+        if path == "/sapi/v1/margin/account":
+            return httpx.Response(200, json={"totalNetAssetOfBtc": "0.0001", "userAssets": [
+                {"asset": "USDT", "free": "0", "locked": "0", "borrowed": "1000", "interest": "1", "netAsset": "-1001"}]})
+        if path == "/sapi/v1/simple-earn/flexible/position":
+            return httpx.Response(400, json={"code": -1002, "msg": "not enabled"})
+        return httpx.Response(200, json=[] if "earn" not in path else {"rows": []})
+
+    real_client = httpx.Client
+    monkeypatch.setattr(services_module.httpx, "Client", lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    response = client.get(f"/api/exchanges/binance/{account_id}/diagnostics")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    wallets = {item["wallet"]: item for item in body["sources"]["all_wallets"]}
+    assert set(wallets) == {"Spot", "Cross Margin"}
+    assert wallets["Spot"]["assets"] == [{"asset": "BTC", "free": "0.001", "locked": "0"}]
+    assert body["sources"]["cross_margin"]["assets"][0]["borrowed"] == "1000"
+    assert "error" in body["sources"]["simple_earn_flexible"]
+    assert all(method in {"GET", "POST"} for method, _ in seen)
+    assert ("POST", "/sapi/v1/asset/get-funding-asset") in seen
+    assert "read-only-secret" not in response.text and "read-only-key" not in response.text
+
+
+
+@pytest.mark.parametrize("papi_answer", ["empty", "error"])
+def test_binance_contracts_are_read_even_when_portfolio_margin_answers_empty(
+    monkeypatch: pytest.MonkeyPatch,
+    papi_answer: str,
+):
+    # 2026-11-29: the user's contracts never showed up. PAPI answered an empty
+    # list for a regular account, so the USDⓈ-M API was never asked. Every
+    # contract source is now read, including COIN-M (stored in coins).
+    real_client = services_module.httpx.Client
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        host, path = request.url.host, request.url.path
+        if path == "/api/v3/time":
+            return httpx.Response(200, json={"serverTime": 1_800_000_000_000})
+        if path == "/api/v3/account":
+            return httpx.Response(200, json={"balances": []})
+        if path == "/sapi/v1/asset/wallet/balance":
+            return httpx.Response(200, json=[{"activate": True, "balance": "1000", "walletName": "USDⓈ-M Futures",
+                                              "assetBalances": [{"asset": "USDT", "free": "1000", "locked": "0"}]}])
+        if path in {"/sapi/v1/asset/get-funding-asset", "/fapi/v3/balance", "/fapi/v2/balance", "/dapi/v1/balance"}:
+            return httpx.Response(200, json=[])
+        if host == "papi.binance.com":
+            if papi_answer == "empty":
+                return httpx.Response(200, json=[])
+            return httpx.Response(400, json={"code": -2015, "msg": "Portfolio Margin is not enabled"})
+        if path == "/fapi/v2/positionRisk":
+            return httpx.Response(200, json=[
+                {"symbol": "BTCUSDT", "positionAmt": "-0.01", "entryPrice": "60000", "markPrice": "62000", "positionSide": "BOTH"},
+                {"symbol": "ETHUSDT", "positionAmt": "0", "entryPrice": "0", "markPrice": "3000", "positionSide": "BOTH"},
+            ])
+        if path == "/dapi/v1/positionRisk":
+            return httpx.Response(200, json=[
+                {"symbol": "BTCUSD_PERP", "positionAmt": "3", "notionalValue": "-0.00483871",
+                 "entryPrice": "61000", "markPrice": "62000", "positionSide": "BOTH"},
+            ])
+        if path == "/fapi/v1/exchangeInfo":
+            return httpx.Response(200, json={"symbols": [{"symbol": "BTCUSDT", "baseAsset": "BTC", "contractType": "PERPETUAL"}]})
+        if path == "/api/v3/ticker/price":
+            return httpx.Response(200, json=[{"symbol": "BTCUSDT", "price": "62000"}])
+        raise AssertionError(f"Unexpected Binance request: {request.url}")
+
+    monkeypatch.setattr(services_module.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    snapshot = services_module._fetch_binance_spot_snapshot("read-only-key", "read-only-secret", include_cost_details=False)
+    positions = {item["symbol"]: item for item in snapshot[6]}
+    assert set(positions) == {"BTCUSDT", "BTCUSD_PERP"}
+    assert positions["BTCUSDT"]["positionAmt"] == "-0.01"
+    assert positions["BTCUSDT"]["baseAsset"] == "BTC"
+    # 3 inverse contracts long = 0.00483871 BTC of exposure, kept as a long.
+    assert positions["BTCUSD_PERP"]["positionAmt"] == "0.00483871"
+    assert positions["BTCUSD_PERP"]["baseAsset"] == "BTC"
+    assert "暫時無法讀取合約持倉，已保留上次同步資料" not in snapshot[8]

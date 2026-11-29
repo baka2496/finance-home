@@ -120,6 +120,8 @@ from .services import (
     seed_demo,
     set_position_cost_status,
     sync_binance_account,
+    binance_wallet_diagnostics,
+    BinanceRateLimitError,
     transaction_fingerprint,
     OWNER_LABELS,
     DEFAULT_RULES,
@@ -2434,6 +2436,18 @@ def connect_binance(payload: BinanceConnectionCreate, db: DB):
         db.rollback()
         raise HTTPException(422, str(exc)) from exc
     return {"connected": True, **result}
+
+
+@app.get("/api/exchanges/binance/{account_id}/diagnostics")
+def binance_diagnostics(account_id: int, db: DB):
+    """Read-only per-wallet breakdown, to explain holdings that do not match Binance."""
+    account = require_account(db, account_id)
+    try:
+        return binance_wallet_diagnostics(db, account)
+    except BinanceRateLimitError as exc:
+        raise HTTPException(429, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.delete("/api/exchanges/binance/{account_id}")
