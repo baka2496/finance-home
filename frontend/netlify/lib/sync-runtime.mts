@@ -247,35 +247,3 @@ export async function runSyncWorker(
   }
   return false;
 }
-
-// Render's free plan puts the backend to sleep after 15 idle minutes, and the
-// first visit afterwards waits about 45 seconds. A light health request every
-// ten minutes during waking hours keeps it awake. It only reads /api/health,
-// which needs no token and returns no financial data.
-export const KEEP_WARM_TIMEOUT_MS = 25_000;
-
-export async function keepBackendWarm(
-  backendUrl: string | undefined,
-  overrides: Partial<Runtime> = {},
-): Promise<boolean> {
-  const runtime = runtimeWith(overrides);
-  const origin = secureOrigin(backendUrl);
-  if (!origin) {
-    runtime.error("finance_keep_warm_configuration_invalid");
-    return false;
-  }
-  try {
-    const status = await boundedRequest(runtime, `${origin}/api/health`, { method: "GET" }, KEEP_WARM_TIMEOUT_MS,
-      async (response) => {
-        await response.body?.cancel();
-        return response.status;
-      });
-    runtime.info("finance_keep_warm", { status });
-    return status === 200;
-  } catch {
-    // A cold start can outlast the 30-second scheduled-function limit; the
-    // request has still woken the backend, so the next ping finds it awake.
-    runtime.info("finance_keep_warm", { status: "waking" });
-    return false;
-  }
-}

@@ -10,8 +10,6 @@ const expected = {
   "finance-sync": [403],
   // A background function is acknowledged with 202 before it checks the token.
   "finance-sync-worker": [202],
-  // Scheduled too, so it refuses public invocation the same way.
-  "finance-keep-warm": [403],
 };
 
 const local = readdirSync(new URL("../netlify/functions/", import.meta.url))
