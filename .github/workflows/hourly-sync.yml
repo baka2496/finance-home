@@ -1,0 +1,62 @@
+name: Hourly sync
+
+# Runs the hourly Binance, market-price and credit-card email update.
+# It used to run as a Netlify scheduled function, but every Netlify function run
+# costs monthly Netlify credits. GitHub Actions is free for this public repo.
+# The automation token is a repository secret (FINANCE_AUTOMATION_TOKEN) that the
+# owner adds in GitHub settings; it is never printed or stored in the repo.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: hourly-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BACKEND: https://finance-home-api-sg.onrender.com
+      FINANCE_AUTOMATION_TOKEN: ${{ secrets.FINANCE_AUTOMATION_TOKEN }}
+    steps:
+      - name: Check the secret is set
+        run: |
+          if [ -z "$FINANCE_AUTOMATION_TOKEN" ]; then
+            echo "::error::請到 GitHub 的 Settings → Secrets and variables → Actions 新增 FINANCE_AUTOMATION_TOKEN"
+            exit 1
+          fi
+
+      - name: Wake the backend
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$BACKEND/api/health" || true)
+            echo "health attempt $attempt: HTTP $status"
+            [ "$status" = "200" ] && exit 0
+            sleep 20
+          done
+          echo "::error::backend did not wake up"
+          exit 1
+
+      - name: Start the update
+        run: |
+          # One id per hour, so a retried run never starts the same update twice.
+          request_id="github-hourly:$(date -u +%Y-%m-%dT%H)"
+          for attempt in 1 2 3; do
+            body=$(curl -s --max-time 30 -X POST \
+              -H "X-Automation-Token: $FINANCE_AUTOMATION_TOKEN" \
+              -H "X-Automation-Request-ID: $request_id" \
+              -w "\nHTTP %{http_code}" "$BACKEND/api/automation/sync" || true)
+            echo "sync attempt $attempt: $(echo "$body" | tail -n 1) $(echo "$body" | head -n 1 | tr -cd '[:alnum:]{}":,_ ')"
+            case "$body" in
+              *'"status":"scheduled"'*|*'"status":"already_running"'*|*'"status":"already_accepted"'*) exit 0 ;;
+              *"HTTP 401"*) echo "::error::同步密碼不正確"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::backend did not accept the update"
+          exit 1
