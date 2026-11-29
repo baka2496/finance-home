@@ -190,7 +190,7 @@ def main() -> int:
         except oci.exceptions.ServiceError as exc:
             if exc.status in (500, 429) or "capacity" in str(exc.message).lower():
                 log(f"{shape}: {exc.code} ({exc.status}) - no free capacity yet")
-                time.sleep(2)
+                time.sleep(15)  # Oracle answers 429 if the next request comes too soon
                 continue
             raise
         log(f"{shape}: launched, waiting for it to start")
