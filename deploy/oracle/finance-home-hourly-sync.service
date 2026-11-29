@@ -1,0 +1,7 @@
+[Unit]
+Description=Start the Finance Home hourly update
+After=finance-home.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/finance-home-hourly-sync

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Asks for each backend setting and writes /etc/finance-home/env (root only,
+# mode 600). Secret values are typed hidden and never printed. Press Enter to
+# keep a value that is already set.
+set -euo pipefail
+if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi
+
+ENV_FILE="/etc/finance-home/env"
+touch "$ENV_FILE"
+chmod 600 "$ENV_FILE"
+
+current() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- || true; }
+save() {
+  local key="$1" value="$2" tmp
+  tmp="$(mktemp)"
+  grep -vE "^$key=" "$ENV_FILE" > "$tmp" || true
+  printf '%s=%s\n' "$key" "$value" >> "$tmp"
+  install -m 600 "$tmp" "$ENV_FILE"
+  rm -f "$tmp"
+}
+
+ask() {
+  local key="$1" secret="$2" default="${3:-}" value existing
+  existing="$(current "$key")"
+  if [ -n "$existing" ]; then
+    prompt="$key (already set, Enter keeps it)"
+  elif [ -n "$default" ]; then
+    prompt="$key [$default]"
+  else
+    prompt="$key"
+  fi
+  if [ "$secret" = "secret" ]; then
+    read -r -s -p "$prompt: " value; echo
+  else
+    read -r -p "$prompt: " value
+  fi
+  if [ -z "$value" ]; then value="${existing:-$default}"; fi
+  save "$key" "$value"
+}
+
+save APP_MODE personal
+save FINANCE_REQUIRE_AUTH true
+ask FINANCE_DB_URL secret
+ask FINANCE_APP_PASSWORD secret
+ask FINANCE_CREDENTIAL_SECRET secret
+ask FINANCE_AUTOMATION_TOKEN secret
+ask FINANCE_GOOGLE_CLIENT_ID plain
+ask FINANCE_GOOGLE_CLIENT_SECRET secret
+ask FINANCE_GOOGLE_REDIRECT_URI plain
+ask FINANCE_ALLOWED_ORIGINS plain "https://caiwuju-finance-home.netlify.app"
+ask FINANCE_FRONTEND_URL plain "https://caiwuju-finance-home.netlify.app"
+if [ -z "$(current FINANCE_AUTH_SECRET)" ]; then
+  save FINANCE_AUTH_SECRET "$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')"
+fi
+
+systemctl restart finance-home.service
+sleep 5
+if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
+  echo "Saved. Backend is running."
+else
+  echo "Saved, but the backend did not answer. Check: journalctl -u finance-home -n 50"
+  exit 1
+fi

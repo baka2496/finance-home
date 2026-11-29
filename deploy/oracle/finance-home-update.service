@@ -1,0 +1,7 @@
+[Unit]
+Description=Deploy the latest green main of Finance Home
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/finance-home-update
