@@ -68,3 +68,25 @@ describe("the Oracle VM backend", () => {
     expect(read("Caddyfile")).toContain("reverse_proxy 127.0.0.1:8000");
   });
 });
+
+describe("the Oracle VM grabber", () => {
+  // 2026-11-30: Oracle Singapore kept answering "Out of capacity" for the free
+  // shapes, so a scheduled script retries. It must never ask for a paid shape.
+  const script = readFileSync(join(root, "deploy", "oracle", "grab_instance.py"), "utf8");
+
+  it("only requests Always Free shapes within the free limits", () => {
+    const shapes = [...script.matchAll(/"shape": "([^"]+)"/g)].map((match) => match[1]);
+    expect(shapes.sort()).toEqual(["VM.Standard.A1.Flex", "VM.Standard.E2.1.Micro"]);
+    const ocpus = Number(/"ocpus": (\d+)/.exec(script)?.[1]);
+    const memory = Number(/"memory_gb": (\d+)/.exec(script)?.[1]);
+    expect(ocpus).toBeLessThanOrEqual(4);
+    expect(memory).toBeLessThanOrEqual(24);
+  });
+
+  it("reads credentials from ~/.oci and stops its schedule once the VM exists", () => {
+    expect(script).toContain("oci.config.from_file()");
+    expect(script).not.toMatch(/ocid1\.(user|tenancy)\.oc1\.\.[a-z0-9]{20,}/);
+    expect(script).not.toMatch(/fingerprint\s*=/);
+    expect(script).toContain('"/DISABLE"');
+  });
+});
