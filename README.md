@@ -64,18 +64,13 @@ Market data and the financial health score are provided for personal financial m
 
 ## Scheduled cloud updates
 
-The production setup uses a Netlify Scheduled Function once per hour. It dispatches an authenticated background function on the same Netlify site, which waits for the Render backend to wake up and requests synchronization. The background worker retries temporary connection failures, HTTP 429, and HTTP 502/503/504 with bounded backoff, honoring `Retry-After`. Every retry carries the same request ID; the backend persists acceptance under a unique database key before enqueueing a run, preventing duplicate acceptance if an HTTP response is lost. This allows connected Binance accounts, credit-card email imports, available market prices, exchange rates, and daily asset snapshots to be updated even when the website is not open.
+The hourly update runs from GitHub Actions (`.github/workflows/hourly-sync.yml`, minute 7 of every hour), which is free for this public repository and does not use Netlify credits. It wakes the Render backend through `/api/health` and then calls `/api/automation/sync` with the `X-Automation-Token` header and one `X-Automation-Request-ID` per hour. The backend stores each accepted request ID, so a retried run never starts the same update twice. This keeps connected Binance accounts, credit-card email imports, market prices, exchange rates and daily asset snapshots up to date even when the website is not open.
 
-Set the same `FINANCE_AUTOMATION_TOKEN` in both Render and Netlify. The following variables are required in Netlify:
+Set the same `FINANCE_AUTOMATION_TOKEN` in Render and as a GitHub repository secret (Settings → Secrets and variables → Actions). Never commit it to Git. An accepted request is not proof that imports completed: check the completion time and result on the Settings page, which reports a delay when the hourly job has not finished for more than two hours.
 
-```text
-FINANCE_AUTOMATION_URL=https://finance-home-api-sg.onrender.com
-FINANCE_AUTOMATION_TOKEN=use-a-long-random-secret
-```
+A second workflow, `.github/workflows/keep-backend-awake.yml`, calls the public health check every 10 minutes from 07:00 to 00:59 Taiwan time so the Render free plan does not put the backend to sleep while the app is in use. It needs no secret.
 
-Secrets must be stored in platform environment variables with the Functions scope. Never place them in `netlify.toml` or commit them to Git. Both `finance-sync` and `finance-sync-worker` must be included in a production deploy. A queued worker or an accepted backend request is not proof that imports completed: verify the backend's completion timestamp and results. The Settings page reports delayed synchronization when the hourly job has not completed for more than two hours, rather than treating a configured token as proof of a working schedule.
-
-If the worker continues to receive HTTP 429 and no request reaches the Render application's access log, use the worker's response request IDs and timestamps to investigate the hosting provider's ingress limits. Do not change credentials, disable authentication, or assume that longer retries have fixed a persistent platform block. Existing manual synchronization remains available in Settings.
+Netlify only hosts the static site; it carries no functions. Scheduled work must stay on GitHub Actions, and `npm run deploy` checks that the old Netlify sync functions are gone. GitHub disables schedules in a public repository after 60 days without commits; re-enable them on the Actions tab if that happens.
 
 ## Cloud login protection
 

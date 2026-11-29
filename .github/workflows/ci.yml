@@ -47,7 +47,5 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
-      - name: Type-check Netlify functions
-        run: npx tsc -p netlify/tsconfig.json
       - name: Build
         run: npm run build
