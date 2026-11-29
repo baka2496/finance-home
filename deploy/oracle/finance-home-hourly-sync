@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Starts the hourly update on this VM, so no Netlify function or GitHub
+# schedule is needed. One request id per hour: a retry never runs it twice.
+set -euo pipefail
+token="$(grep -E '^FINANCE_AUTOMATION_TOKEN=' /etc/finance-home/env | tail -n1 | cut -d= -f2-)"
+if [ -z "$token" ]; then
+  echo "FINANCE_AUTOMATION_TOKEN is not set; run: sudo finance-home-env"
+  exit 1
+fi
+request_id="oracle-hourly:$(date -u +%Y-%m-%dT%H)"
+for attempt in 1 2 3; do
+  status="$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/automation/sync \
+    -H "X-Automation-Token: $token" -H "X-Automation-Request-ID: $request_id" || echo 000)"
+  case "$status" in
+    2*) echo "hourly sync accepted ($request_id)"; exit 0 ;;
+  esac
+  echo "attempt $attempt: HTTP $status"
+  sleep 20
+done
+exit 1

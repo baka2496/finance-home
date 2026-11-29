@@ -79,6 +79,16 @@ If the worker continues to receive HTTP 429 and no request reaches the Render ap
 
 A third scheduled function, `finance-keep-warm`, calls the backend's public `/api/health` every 10 minutes from 07:00 to 00:59 Taiwan time so the Render free plan does not put the backend to sleep while the app is in use. It sends no token. All scheduled work stays on Netlify: GitHub's scheduled workflows did not fire reliably for this repository, so `.github/workflows` holds CI only.
 
+## Oracle Cloud backend (Binance-safe)
+
+Binance bans by IP address, and Render's free plan shares outbound addresses with other customers, so Binance syncs from Render were repeatedly blocked for days. `deploy/oracle/` runs the same backend on an Oracle Cloud Always Free VM (home region Singapore, Ubuntu 24.04) with its own public IP. It never sleeps, so no keep-awake ping is needed.
+
+1. On the VM, as `ubuntu`: `curl -fsSL https://raw.githubusercontent.com/baka2496/finance-home/main/deploy/oracle/setup.sh | bash`. It prints the HTTPS API address (`<ip>.sslip.io`, certificate from Let's Encrypt via Caddy).
+2. `sudo finance-home-env` asks for each setting (secrets are typed hidden) and writes `/etc/finance-home/env` (mode 600). `FINANCE_CREDENTIAL_SECRET` and `FINANCE_DB_URL` must be the same values as on Render, or stored Binance keys cannot be decrypted.
+3. Point Netlify's `VITE_API_BASE_URL` and `FINANCE_AUTOMATION_URL` at the new address, add `<address>/api/email/gmail/callback` to the Google OAuth client, and redeploy the site.
+
+`finance-home-update.timer` deploys `main` every 5 minutes, but only a commit whose GitHub CI passed, and rolls back if the health check fails. `finance-home-hourly-sync.timer` starts the hourly update at minute 7 on the VM itself. Open TCP 80 and 443 in the VCN security list as well; the script opens them in the VM's iptables.
+
 ## Cloud login protection
 
 Hosted deployments are fail-closed. The Render service sets `FINANCE_REQUIRE_AUTH=true`, so the backend refuses to start unless both `FINANCE_APP_PASSWORD` and a separate, stable `FINANCE_AUTH_SECRET` are configured. All `/api/*` financial endpoints require a valid bearer token; only health checks, login/status, the separately authenticated automation endpoint, and the state-validated Gmail OAuth callback are public. The frontend `/privacy` and `/terms` pages also remain public.

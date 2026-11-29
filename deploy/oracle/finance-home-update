@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs every 5 minutes. Deploys main only when it moved and its CI passed, and
+# rolls back if the new version does not answer the health check.
+set -euo pipefail
+APP_DIR="/opt/finance-home"
+cd "$APP_DIR"
+git config --global --add safe.directory "$APP_DIR" 2>/dev/null || true
+
+git fetch --quiet origin main
+current="$(git rev-parse HEAD)"
+target="$(git rev-parse origin/main)"
+[ "$current" = "$target" ] && exit 0
+
+# Same rule as everywhere else: never ship a commit whose CI is not green.
+checks="$(curl -fsS "https://api.github.com/repos/baka2496/finance-home/commits/$target/check-runs" || true)"
+if ! printf '%s' "$checks" | grep -q '"total_count": *[1-9]' \
+   || printf '%s' "$checks" | grep -qE '"conclusion": *(null|"failure"|"cancelled"|"timed_out"|"action_required")'; then
+  echo "main $target: CI not green yet, waiting"
+  exit 0
+fi
+
+git checkout --quiet --detach "$target"
+VIRTUAL_ENV="$APP_DIR/.venv" /usr/local/bin/uv pip install --quiet -r backend/requirements.txt
+chown -R finance:finance "$APP_DIR"
+systemctl restart finance-home.service
+for _ in $(seq 1 20); do
+  if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
+    echo "deployed $target"
+    exit 0
+  fi
+  sleep 3
+done
+
+echo "health check failed, rolling back to $current"
+git checkout --quiet --detach "$current"
+VIRTUAL_ENV="$APP_DIR/.venv" /usr/local/bin/uv pip install --quiet -r backend/requirements.txt
+chown -R finance:finance "$APP_DIR"
+systemctl restart finance-home.service
+exit 1

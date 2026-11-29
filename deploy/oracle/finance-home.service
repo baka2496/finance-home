@@ -1,0 +1,19 @@
+[Unit]
+Description=Finance Home backend (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=finance
+Group=finance
+WorkingDirectory=/opt/finance-home/backend
+EnvironmentFile=/etc/finance-home/env
+ExecStart=/opt/finance-home/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
