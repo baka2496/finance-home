@@ -69,6 +69,37 @@ describe("the Oracle VM backend", () => {
   });
 });
 
+describe("the backend on the home PC (Tailscale Funnel)", () => {
+  // 2026-11-30: Oracle kept answering "Out of capacity", so the backend runs on
+  // the user's PC and Tailscale Funnel publishes it; Binance sees the home IP.
+  const dir = join(root, "deploy", "local");
+  const read = (name: string) => readFileSync(join(dir, name), "utf8");
+
+  it("stores settings encrypted outside the repository and never in Git", () => {
+    for (const name of readdirSync(dir)) {
+      expect(read(name), name).not.toMatch(/FINANCE_(DB_URL|APP_PASSWORD|CREDENTIAL_SECRET|AUTOMATION_TOKEN|AUTH_SECRET|GOOGLE_CLIENT_SECRET)\s*=\s*\S/);
+    }
+    const envTool = read("finance-home-env.ps1");
+    expect(envTool).toContain("-AsSecureString");
+    expect(envTool).toContain("Export-Clixml");
+    expect(envTool).toContain("$env:LOCALAPPDATA");
+  });
+
+  it("listens only on localhost and survives uvicorn's stderr logging", () => {
+    const runner = read("run-backend.ps1");
+    expect(runner).toContain("--host 127.0.0.1");
+    // Windows PowerShell 5.1 kills "& python" on stderr output under Stop.
+    expect(runner).toContain("Start-Process");
+    expect(runner).not.toMatch(/^\s*&\s*\$Python/m);
+  });
+
+  it("publishes only HTTPS 443 through Funnel and starts at logon", () => {
+    const install = read("install.ps1");
+    expect(install).toContain("funnel --bg --https=443 http://127.0.0.1:8000");
+    expect(install).toContain("-AtLogOn");
+  });
+});
+
 describe("the Oracle VM grabber", () => {
   // 2026-11-30: Oracle Singapore kept answering "Out of capacity" for the free
   // shapes, so a scheduled script retries. It must never ask for a paid shape.
