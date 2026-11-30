@@ -169,7 +169,10 @@ def main() -> int:
     subnet_id = ensure_network(network, compartment, args.dry_run)
     ssh_key = SSH_PUBLIC_KEY.read_text(encoding="utf-8").strip()
 
-    for option in SHAPES:
+    # Oracle answers 429 when a second launch follows within the same minute,
+    # so each scheduled run asks for one shape, taking turns between runs.
+    turn = int(time.time() // 180) % len(SHAPES)
+    for option in (SHAPES if args.dry_run else [SHAPES[turn]]):
         shape = option["shape"]
         image_id = ubuntu_image(compute, compartment, shape)
         if args.dry_run:
@@ -190,7 +193,6 @@ def main() -> int:
         except oci.exceptions.ServiceError as exc:
             if exc.status in (500, 429) or "capacity" in str(exc.message).lower():
                 log(f"{shape}: {exc.code} ({exc.status}) - no free capacity yet")
-                time.sleep(15)  # Oracle answers 429 if the next request comes too soon
                 continue
             raise
         log(f"{shape}: launched, waiting for it to start")

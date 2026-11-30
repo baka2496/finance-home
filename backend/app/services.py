@@ -2911,7 +2911,23 @@ def _fetch_binance_spot_snapshot(
         else:
             wallet_warnings.append("暫時無法讀取合約持倉，已保留上次同步資料")
 
-        coinm_positions = read_positions("https://dapi.binance.com/dapi/v1/positionRisk")
+        # 2026-11-30: a Portfolio Margin account's COIN-M contracts only show
+        # up in PAPI /cm/positionRisk (DAPI rejects the key), so a BTCUSD_PERP
+        # long was missing. Read both and keep one reading per contract.
+        coinm_positions: list[dict[str, Any]] = []
+        seen_coinm: set[tuple[str, str]] = set()
+        for source in (
+            read_positions("https://papi.binance.com/papi/v1/cm/positionRisk"),
+            read_positions("https://dapi.binance.com/dapi/v1/positionRisk"),
+        ):
+            for item in source or []:
+                key = (
+                    str(item.get("symbol") or "").upper(),
+                    str(item.get("positionSide") or "BOTH").upper(),
+                )
+                if key not in seen_coinm:
+                    seen_coinm.add(key)
+                    coinm_positions.append(item)
         if coinm_positions:
             # COIN-M contracts are inverse: positionAmt counts contracts, and
             # notionalValue is already in the base coin. Store the exposure in
@@ -3220,6 +3236,7 @@ def binance_wallet_diagnostics(db: Session, account: Account) -> dict[str, Any]:
         position_fields = ("symbol", "positionAmt", "entryPrice", "markPrice", "unRealizedProfit", "notionalValue", "positionSide")
         for name, url in (
             ("portfolio_margin_contracts", "https://papi.binance.com/papi/v1/um/positionRisk"),
+            ("portfolio_margin_coinm_contracts", "https://papi.binance.com/papi/v1/cm/positionRisk"),
             ("usdm_contracts", "https://fapi.binance.com/fapi/v2/positionRisk"),
             ("coinm_contracts", "https://dapi.binance.com/dapi/v1/positionRisk"),
         ):

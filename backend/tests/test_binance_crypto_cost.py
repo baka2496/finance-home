@@ -84,7 +84,7 @@ def test_crypto_snapshot_validates_cost_against_unified_and_spot_total(monkeypat
                     {"asset": "BTC", "free": "0.00412587", "locked": "0"}]},
             ]
         elif path in {
-            "/sapi/v1/asset/get-funding-asset", "/papi/v1/um/positionRisk",
+            "/sapi/v1/asset/get-funding-asset", "/papi/v1/um/positionRisk", "/papi/v1/cm/positionRisk",
             "/fapi/v2/positionRisk", "/dapi/v1/positionRisk",
             "/fapi/v3/balance", "/dapi/v1/balance",
         }:

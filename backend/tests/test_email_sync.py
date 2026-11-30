@@ -227,6 +227,14 @@ def test_sync_gmail_retries_failed_cathay_email_and_backfills_transactions(
     """
     encoded_html = base64.urlsafe_b64encode(html.encode("utf-8")).decode("ascii").rstrip("=")
 
+    # 2026-11-30: the fixed 2026-08-31 email fell outside the 90-day lookback
+    # once the real date moved on. Pin "today" so the test does not expire.
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 9, 1)
+
+    monkeypatch.setattr(email_sync_module, "date", FixedDate)
     monkeypatch.setattr(email_sync_module, "_gmail_access_token", lambda _db: "token")
 
     def fake_get(_token: str, path: str, params: dict | None = None):

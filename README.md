@@ -89,6 +89,13 @@ Binance bans by IP address, and Render's free plan shares outbound addresses wit
 
 `finance-home-update.timer` deploys `main` every 5 minutes, but only a commit whose GitHub CI passed, and rolls back if the health check fails. `finance-home-hourly-sync.timer` starts the hourly update at minute 7 on the VM itself. Open TCP 80 and 443 in the VCN security list as well; the script opens them in the VM's iptables.
 
+## Home PC backend (current, via Tailscale Funnel)
+
+Since 2026-11-30 the backend runs on the owner's Windows PC while no Oracle VM is available. Binance sees the home IP. Tailscale Funnel publishes `127.0.0.1:8000` at `https://laptop-q0qe2uht.tail987823.ts.net` (HTTPS 443 only), and Netlify's `VITE_API_BASE_URL` and `FINANCE_AUTOMATION_URL` point there; the Netlify hourly sync still triggers the update. The site is offline whenever the PC is off or asleep.
+
+1. `deploy\local\finance-home-env.ps1` asks for each setting (secrets typed hidden) and saves them DPAPI-encrypted in `%LOCALAPPDATA%\FinanceHome\env.xml`. Render has no `FINANCE_CREDENTIAL_SECRET`, so `FINANCE_AUTH_SECRET` must be Render's value, or stored Binance keys cannot be decrypted. An empty `FINANCE_AUTOMATION_TOKEN` creates a new one; set the same value on Netlify.
+2. `deploy\local\install.ps1` registers the `FinanceHome Backend` logon task (runs `run-backend.ps1`, which restarts uvicorn if it stops) and turns on Funnel. Logs are in `%LOCALAPPDATA%\FinanceHome`.
+
 ## Cloud login protection
 
 Hosted deployments are fail-closed. The Render service sets `FINANCE_REQUIRE_AUTH=true`, so the backend refuses to start unless both `FINANCE_APP_PASSWORD` and a separate, stable `FINANCE_AUTH_SECRET` are configured. All `/api/*` financial endpoints require a valid bearer token; only health checks, login/status, the separately authenticated automation endpoint, and the state-validated Gmail OAuth callback are public. The frontend `/privacy` and `/terms` pages also remain public.
