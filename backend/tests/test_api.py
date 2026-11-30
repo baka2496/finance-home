@@ -761,7 +761,7 @@ def test_binance_contract_fetch_falls_back_to_regular_usdm_api(
             )
         if path == "/sapi/v1/asset/get-funding-asset":
             return real_response(200, json=[], request=request)
-        if host == "papi.binance.com" and path == "/papi/v1/um/positionRisk":
+        if host == "papi.binance.com" and path in {"/papi/v1/um/positionRisk", "/papi/v1/cm/positionRisk"}:
             return real_response(
                 400,
                 json={"code": -2015, "msg": "Portfolio Margin is not enabled"},
@@ -1649,7 +1649,7 @@ def test_binance_funding_bstock_cost_history_is_read_without_spot_balance(
             payload = [{"tokenizedAsset": "MSTRB", "underlyingAsset": "MSTR"}]
         elif path == "/sapi/v1/equity/trade/history":
             payload = {"rows": [], "total": 0}
-        elif path in {"/papi/v1/um/positionRisk", "/fapi/v2/positionRisk", "/dapi/v1/positionRisk", "/fapi/v3/balance", "/dapi/v1/balance"}:
+        elif path in {"/papi/v1/um/positionRisk", "/papi/v1/cm/positionRisk", "/fapi/v2/positionRisk", "/dapi/v1/positionRisk", "/fapi/v3/balance", "/dapi/v1/balance"}:
             payload = []
         elif path == "/api/v3/ticker/price":
             # Cost retrieval should work even when the token quote is absent.
@@ -2955,3 +2955,48 @@ def test_binance_contracts_are_read_even_when_portfolio_margin_answers_empty(
     assert positions["BTCUSD_PERP"]["positionAmt"] == "0.00483871"
     assert positions["BTCUSD_PERP"]["baseAsset"] == "BTC"
     assert "暫時無法讀取合約持倉，已保留上次同步資料" not in snapshot[8]
+
+
+@pytest.mark.parametrize("dapi_answer", ["rejected", "same"])
+def test_portfolio_margin_coin_m_contracts_are_read_from_papi(
+    monkeypatch: pytest.MonkeyPatch,
+    dapi_answer: str,
+):
+    # 2026-11-30: the user's Portfolio Margin account holds a BTCUSD_PERP long
+    # (54 contracts) that only PAPI /cm/positionRisk reports; DAPI rejects the
+    # key. It must be read, and counted once when DAPI reports it too.
+    real_client = services_module.httpx.Client
+    contract = {"symbol": "BTCUSD_PERP", "positionAmt": "54", "notionalValue": "0.09126848",
+                "entryPrice": "62583.45", "markPrice": "59166.1", "positionSide": "BOTH"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/api/v3/time":
+            return httpx.Response(200, json={"serverTime": 1_800_000_000_000})
+        if path == "/api/v3/account":
+            return httpx.Response(200, json={"balances": []})
+        if path == "/sapi/v1/asset/wallet/balance":
+            return httpx.Response(200, json=[])
+        if path in {"/sapi/v1/asset/get-funding-asset", "/papi/v1/um/positionRisk", "/fapi/v2/positionRisk"}:
+            return httpx.Response(200, json=[])
+        if path == "/papi/v1/cm/positionRisk":
+            return httpx.Response(200, json=[contract])
+        if path == "/dapi/v1/positionRisk":
+            if dapi_answer == "same":
+                return httpx.Response(200, json=[contract])
+            return httpx.Response(401, json={"code": -2015, "msg": "Invalid API-key, IP, or permissions for action."})
+        if path in {"/fapi/v3/balance", "/fapi/v2/balance", "/dapi/v1/balance"}:
+            return httpx.Response(401, json={"code": -2015, "msg": "Invalid API-key, IP, or permissions for action."})
+        if path == "/fapi/v1/exchangeInfo":
+            return httpx.Response(200, json={"symbols": []})
+        if path == "/api/v3/ticker/price":
+            return httpx.Response(200, json=[{"symbol": "BTCUSDT", "price": "59166.1"}])
+        raise AssertionError(f"Unexpected Binance request: {request.url}")
+
+    monkeypatch.setattr(services_module.httpx, "Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs))
+    snapshot = services_module._fetch_binance_spot_snapshot("read-only-key", "read-only-secret", include_cost_details=False)
+    contracts = [item for item in snapshot[6] if item["symbol"] == "BTCUSD_PERP"]
+    assert len(contracts) == 1
+    assert contracts[0]["positionAmt"] == "0.09126848"
+    assert contracts[0]["baseAsset"] == "BTC"
