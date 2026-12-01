@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactAmount, dateTicks, pickRange, shortDate, summarize, valueDomain, withTime } from "./netWorthTrend";
+import { compactAmount, dailyChanges, dateTicks, pickRange, shortDate, summarize, valueDomain, withTime } from "./netWorthTrend";
 
 const point = (date: string, net_worth: number) => ({ date, assets: net_worth, liabilities: 0, net_worth });
 
@@ -24,6 +24,15 @@ describe("net worth trend helpers", () => {
     expect(summary.low.date).toBe("2026-12-01");
     expect(summary.spanDays).toBe(21);
     expect(summarize(series.slice(0, 1))).toBeNull();
+  });
+
+  it("daily bars are the change from the previous snapshot", () => {
+    expect(dailyChanges(series).map((item) => [item.date, item.change])).toEqual([
+      ["2026-11-10", 11000],
+      ["2026-11-20", -3000],
+      ["2026-12-01", -25630],
+    ]);
+    expect(dailyChanges(series.slice(0, 1))).toEqual([]);
   });
 
   it("pads the y range so a small dip does not fill the whole chart", () => {

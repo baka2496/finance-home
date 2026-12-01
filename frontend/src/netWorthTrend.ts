@@ -5,6 +5,7 @@ export type TrendPoint = { date: string; assets: number; liabilities: number; ne
 export type TimedPoint = TrendPoint & { ts: number };
 
 export const TREND_RANGES = [
+  { key: "7", label: "7 天", days: 7 },
   { key: "30", label: "30 天", days: 30 },
   { key: "90", label: "90 天", days: 90 },
   { key: "all", label: "全部", days: null },
@@ -53,6 +54,20 @@ export function summarize(points: TimedPoint[]): TrendSummary | null {
   return { first, last, change: last.net_worth - first.net_worth, high, low, spanDays: Math.round((last.ts - first.ts) / DAY) };
 }
 
+export type DailyChange = { ts: number; date: string; change: number };
+
+/**
+ * Change from the previous snapshot, one bar per snapshot after the first. This is the
+ * movement of net worth, so deposits and spending count too — it is not investment profit.
+ */
+export function dailyChanges(points: TimedPoint[]): DailyChange[] {
+  return points.slice(1).map((point, index) => ({
+    ts: point.ts,
+    date: point.date,
+    change: Math.round((point.net_worth - points[index].net_worth) * 100) / 100,
+  }));
+}
+
 /**
  * Y range with breathing room. Without padding, a 5% dip fills the whole card and looks
  * like a crash; the padding keeps small moves looking small while the labels give scale.
@@ -68,7 +83,7 @@ export function valueDomain(values: number[]): [number, number] {
 }
 
 /** Up to `count` evenly spaced date ticks that always include the first and last day. */
-export function dateTicks(points: TimedPoint[], count = 4): number[] {
+export function dateTicks(points: { ts: number }[], count = 4): number[] {
   if (!points.length) return [];
   const first = points[0].ts;
   const last = points[points.length - 1].ts;

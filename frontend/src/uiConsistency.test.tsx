@@ -176,7 +176,11 @@ describe("the chosen look stays consistent", () => {
     const hero = readFileSync(join(srcDir, "NetWorthTrendChart.tsx"), "utf8");
     expect(hero).toMatch(/<XAxis[\s\S]*scale="time"[\s\S]*tickFormatter={shortDate}/);
     expect(hero).toMatch(/<YAxis[\s\S]*tickFormatter={compactAmount}/);
-    expect(hero).toContain("<Tooltip content={<TrendTooltip />}");
+    // Binance-style: sliding over the chart updates the numbers above it, and daily bars exist.
+    // Driven by the tooltip's own active state so touch works too (chart mouse events did not on phones).
+    expect(hero.match(/<Tooltip content={<HoverReporter onChange={setHover} \/>}/g)).toHaveLength(2);
+    expect(hero).toContain('label: "每日變化"');
+    expect(readFileSync(join(srcDir, "netWorthTrend.ts"), "utf8")).toContain('{ key: "7", label: "7 天"');
     expect(hero).toMatch(/最高[\s\S]*最低/);
     expect(hero).not.toContain("<YAxis hide");
   });
