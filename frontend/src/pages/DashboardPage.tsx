@@ -151,7 +151,6 @@ export default function DashboardPage() {
       <PageHeader
         eyebrow={todayLabel()}
         title="總覽"
-        description="所有帳戶、投資與現金流，集中在同一個地方。"
         action={
           <Button variant="secondary" onClick={() => dashboard.refetch()} disabled={dashboard.isFetching}>
             <RefreshCw size={16} className={dashboard.isFetching ? "animate-spin" : ""} />
@@ -185,16 +184,16 @@ export default function DashboardPage() {
             </Card>
 
             <FigureRow label="本月收支" className="mb-0 grid-cols-2">
-              <Figure icon={<IncomeIcon size={17} />} iconTone="green" label="本月收入" value={money(data.month_income)} subtext="不含帳戶互轉" />
-              <Figure icon={<ExpenseIcon size={17} />} iconTone="red" label="本月支出" value={money(data.month_expense)} subtext="依分類彙整" />
+              <Figure icon={<IncomeIcon size={17} />} iconTone="green" label="本月收入" value={money(data.month_income)} />
+              <Figure icon={<ExpenseIcon size={17} />} iconTone="red" label="本月支出" value={money(data.month_expense)} />
               <Figure
                 icon={<PiggyBank size={17} />}
                 iconTone="accent"
                 label="本月儲蓄"
                 value={money(data.month_savings)}
-                subtext={data.savings_rate === null ? "有收入後計算儲蓄率" : `儲蓄率 ${number(data.savings_rate, 1)}%`}
+                subtext={data.savings_rate === null ? undefined : `儲蓄率 ${number(data.savings_rate, 1)}%`}
               />
-              <Figure icon={<CreditCard size={17} />} iconTone="slate" label="總負債" value={money(data.liabilities)} subtext="信用卡與貸款" />
+              <Figure icon={<CreditCard size={17} />} iconTone="slate" label="總負債" value={money(data.liabilities)} />
             </FigureRow>
           </div>
 
@@ -203,7 +202,6 @@ export default function DashboardPage() {
               <div className="mb-5 flex items-center justify-between">
                 <div>
                   <h2 className="text-[17px] font-semibold text-ink">近六個月現金流</h2>
-                  <p className="mt-1 text-xs text-slate-400">收入與支出的月度變化</p>
                 </div>
                 <Badge tone={saved ? "green" : "red"}>
                   {saved ? "本月有結餘" : "本月支出較高"}
@@ -231,7 +229,6 @@ export default function DashboardPage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className="text-[17px] font-semibold text-ink">資產走勢圖</h2>
-                  <p className="mt-1 text-xs text-slate-400">每次更新餘額或行情後，保留當日資產紀錄</p>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                   <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.ink }} />總資產</span>
@@ -278,7 +275,6 @@ export default function DashboardPage() {
             <Card className="p-5 sm:p-6">
               <div className="mb-3">
                 <h2 className="text-[17px] font-semibold text-ink">資產配置</h2>
-                <p className="mt-1 text-xs text-slate-400">依帳戶類型換算為新台幣</p>
               </div>
               {data.allocation.length ? (
                 <>
@@ -312,7 +308,6 @@ export default function DashboardPage() {
             <Card className="p-5 sm:p-6">
               <div>
                 <h2 className="text-[17px] font-semibold text-ink">本月支出重點</h2>
-                <p className="mt-1 text-xs text-slate-400">依分類排列</p>
               </div>
               {data.category_expenses.length ? (
                 <div className="mt-5 space-y-4">
