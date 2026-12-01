@@ -232,9 +232,9 @@ export default function AnalysisPage() {
     (data?.components || []).map((component) => [component.key, component]),
   );
   const compactIndicators = [
-    { key: "savings", label: "儲蓄率", description: "近 90 天平均收入中留下的比例" },
-    { key: "debt", label: "負債支出比", description: "每月還款占收入的比例" },
-    { key: "emergency", label: "緊急預備金", description: "流動資產可支應必要支出的時間" },
+    { key: "savings", label: "儲蓄率" },
+    { key: "debt", label: "負債支出比" },
+    { key: "emergency", label: "緊急預備金" },
   ].map((item) => {
     const component = componentsByKey[item.key];
     return { ...item, component, state: indicatorState(item.key, component?.value ?? null) };
@@ -252,7 +252,6 @@ export default function AnalysisPage() {
       <PageHeader
         eyebrow="分析"
         title="財務健康分析"
-        description="用透明公式檢視現金流、預備金、負債與每月消費分布。"
       />
 
       {!primaryError && (health.isError || dashboard.isError) && <p role="alert" className="mb-4 text-amber-800">更新失敗，目前保留上次的分析。<Button onClick={() => { health.refetch(); dashboard.refetch(); }}>重試</Button></p>}
@@ -286,7 +285,6 @@ export default function AnalysisPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-bold text-ink">財務提醒</h2>
-                <p className="mt-1 text-xs text-slate-400">保留最實用的三項指標，不再用總分評斷財務狀況</p>
               </div>
               <Badge tone={validIndicatorCount === 3 ? "green" : "amber"}>{validIndicatorCount}/3 指標有資料</Badge>
             </div>
@@ -306,7 +304,6 @@ export default function AnalysisPage() {
                     </div>
                     <p className="mt-4 text-xs text-slate-500">{item.label}</p>
                     <p className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">{componentValue(item.key, value)}</p>
-                    <p className="mt-2 text-xs leading-5 text-slate-400">{item.description}</p>
                     {(needsAttention || isMissing) && (
                       <p className={`mt-4 rounded-xl px-3 py-2 text-xs leading-5 ${needsAttention ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
                         {item.state.message}
@@ -324,7 +321,7 @@ export default function AnalysisPage() {
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><PieChartIcon size={18} /></div>
                 <div>
                   <h2 className="font-bold text-ink">本月消費分布</h2>
-                  <p className="mt-1 text-xs text-slate-400">{monthLabel} · {ownerFilterLabels[ownerFilter]} · 依支出分類統計</p>
+                  <p className="mt-1 text-xs text-slate-400">{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
                 </div>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -437,7 +434,6 @@ export default function AnalysisPage() {
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
                 <div>
                   <h2 className="font-bold text-ink">每月固定花費</h2>
-                  <p className="mt-1 text-xs text-slate-400">自動辨識重複交易，也可以自行建立房貸、車貸、信貸與月費</p>
                 </div>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -719,7 +715,6 @@ export default function AnalysisPage() {
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
                 <div>
                   <h2 className="font-bold text-ink">現金流趨勢</h2>
-                  <p className="mt-1 text-xs text-slate-400">最近六個月收入與支出</p>
                 </div>
               </div>
               <div className="mt-5 h-[300px]">
@@ -741,7 +736,6 @@ export default function AnalysisPage() {
                 <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600"><Lightbulb size={18} /></div>
                 <div>
                   <h2 className="font-bold text-ink">本月建議</h2>
-                  <p className="mt-1 text-xs text-slate-400">依目前資料產生</p>
                 </div>
               </div>
               {recommendations.length ? (

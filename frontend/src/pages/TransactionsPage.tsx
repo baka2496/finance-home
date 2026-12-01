@@ -571,7 +571,6 @@ export default function TransactionsPage() {
       <PageHeader
         eyebrow="收支"
         title="交易與現金流"
-        description="匯入銀行或信用卡 CSV，分類支出並排除自有帳戶間轉帳。"
         action={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setImportOpen(true)}>
@@ -1140,7 +1139,6 @@ export default function TransactionsPage() {
                 <FileSpreadsheet size={28} />
               </div>
               <p className="mt-5 font-semibold text-slate-800">選擇銀行或信用卡 CSV</p>
-              <p className="mt-2 text-sm text-slate-400">支援 UTF-8、Big5 與 CP950 編碼</p>
               <a
                 href="/transaction-template.csv"
                 download

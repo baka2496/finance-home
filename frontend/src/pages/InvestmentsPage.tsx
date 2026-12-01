@@ -579,7 +579,6 @@ export default function InvestmentsPage() {
       <PageHeader
         eyebrow="投資"
         title="投資持倉"
-        description="用買入與賣出記錄投資，系統會同步更新持倉、平均成本與帳戶餘額。"
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
@@ -647,7 +646,7 @@ export default function InvestmentsPage() {
           value={money(totalValue)}
           subtext={`${positions.data?.length || 0} 項持倉${totals.futures ? `，含 ${totals.futures} 項合約` : ""}`}
         />
-        <Figure icon={<Wallet size={17} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} subtext="合約名目價值不計入成本與總市值" />
+        <Figure icon={<Wallet size={17} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} />
         <Figure
           icon={totalProfit >= 0 ? <TrendingUp size={17} /> : <TrendingDown size={17} />}
           iconTone={totalProfit >= 0 ? "green" : "red"}
@@ -675,7 +674,6 @@ export default function InvestmentsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
             <div>
               <p className="text-sm font-semibold text-slate-700">持倉分類</p>
-              <p className="mt-0.5 text-xs text-slate-400">把現貨與合約分開查看，避免混淆市值與名目價值。</p>
             </div>
             <div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/80" role="tablist" aria-label="持倉類型">
               {positionFilterOptions.map((option) => (

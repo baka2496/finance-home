@@ -74,7 +74,6 @@ function MobileSettingsSection({
   id,
   icon,
   title,
-  description,
   status,
   warning = false,
   children,
@@ -82,7 +81,6 @@ function MobileSettingsSection({
   id: string;
   icon: ReactNode;
   title: string;
-  description: string;
   status?: string;
   warning?: boolean;
   children: ReactNode;
@@ -107,7 +105,6 @@ function MobileSettingsSection({
         <span className="settings-mobile-section-icon">{icon}</span>
         <span className="min-w-0 flex-1">
           <span className="font-bold text-ink">{title}</span>
-          <span className="mt-1 block truncate text-xs text-slate-500">{description}</span>
         </span>
         {status && <span className={cn("settings-mobile-section-status max-w-24 shrink-0 text-xs font-semibold", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{status}</span>}
         <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
@@ -759,7 +756,6 @@ export default function SettingsPage() {
         <PageHeader
           eyebrow="偏好與自動化"
           title="設定"
-          description="選擇想調整的功能，其他內容會保持收起。"
         />
       </div>
 
@@ -777,14 +773,12 @@ export default function SettingsPage() {
         id="appearance"
         icon={theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
         title="外觀模式"
-        description="切換淺色或深色畫面"
         status={theme === "dark" ? "深色" : "淺色"}
       >
       <Card className="settings-detail-card mb-6 p-6">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <h2 className="font-bold text-ink">外觀模式</h2>
-            <p className="mt-1 text-sm text-slate-500">選擇舒服的畫面，設定會保存在這台裝置。</p>
           </div>
           <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-1.5" role="group" aria-label="外觀模式">
             <button
@@ -823,7 +817,6 @@ export default function SettingsPage() {
           id="backup"
           icon={<Database size={18} />}
           title="資料備份"
-          description="保存或還原你的財務資料"
           status={lastBackupAt ? "已備份" : "尚未備份"}
         >
         <Card className="settings-detail-card p-6">
@@ -883,7 +876,6 @@ export default function SettingsPage() {
           id="market"
           icon={<RefreshCw size={18} />}
           title="行情與匯率"
-          description="更新投資價格與外幣換算"
           status={latestFxDate || "尚未更新"}
         >
         <Card className="settings-detail-card p-6">
@@ -891,9 +883,6 @@ export default function SettingsPage() {
             <div className="rounded-xl bg-accent-soft p-3 text-accent"><RefreshCw size={20} /></div>
             <div className="flex-1">
               <h2 className="font-bold text-ink">行情與匯率</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                系統會自動更新投資價格與匯率，讓外幣資產正確換算成新台幣。
-              </p>
             </div>
           </div>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -922,7 +911,6 @@ export default function SettingsPage() {
         id="exchange"
         icon={<Bitcoin size={18} />}
         title="交易所同步"
-        description="連接投資帳戶並自動更新持倉"
         status={binanceConnections.isError ? "載入失敗" : binanceConnections.isPending ? "載入中" : binanceConnections.data?.some((item) => item.connected) ? automationSync.needsAttention ? automationSync.label : "已連接" : "未連接"}
         warning={binanceConnections.isError || Boolean(binanceConnections.data?.some((item) => item.connected) && automationSync.needsAttention)}
       >
@@ -1103,7 +1091,6 @@ export default function SettingsPage() {
         id="email"
         icon={<Mail size={18} />}
         title="信用卡自動記帳"
-        description="自動匯入刷卡消費與帳單"
         status={gmail.isError ? "載入失敗" : gmail.data?.reconnect_required ? "需要重新連接" : gmail.data?.paused_rules ? "帳戶已封存" : gmail.data?.issues?.length ? "有郵件待處理" : gmail.data?.connected ? automationSync.needsAttention ? automationSync.label : "已連接" : "未連接"}
         warning={gmail.isError || Boolean(gmail.data?.reconnect_required || gmail.data?.paused_rules || gmail.data?.issues?.length || (gmail.data?.connected && automationSync.needsAttention))}
       >
@@ -1320,7 +1307,6 @@ export default function SettingsPage() {
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <p className="text-sm font-semibold text-slate-700">直接從已連接的 Gmail 尋找</p>
-                <p className="mt-1 text-xs text-slate-400">只檢查近六個月郵件的寄件者、主旨與日期。</p>
               </div>
               <Button
                 type="button"
@@ -1615,7 +1601,6 @@ export default function SettingsPage() {
         id="categories"
         icon={<BookOpen size={18} />}
         title="自動分類"
-        description="教系統記住常用店家分類"
         status={rules.isError ? "載入失敗" : rules.isPending ? "載入中" : `${rules.data?.filter((rule) => !rule.is_default).length || 0} 項`}
       >
       <Card className="settings-detail-card mt-6 overflow-hidden">

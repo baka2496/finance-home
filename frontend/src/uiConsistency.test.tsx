@@ -18,6 +18,23 @@ const pageSources = readdirSync(join(srcDir, "pages"))
   .filter((name) => name.endsWith(".tsx") && !name.includes(".test."))
   .map((name) => ({ name, source: readFileSync(join(srcDir, "pages", name), "utf8") }));
 
+describe("no grey explainer subtitles (user removed them all on 2026-12-01)", () => {
+  it("page headers, card headings, settings sections and figure tiles carry no fixed explanation text", () => {
+    for (const { name, source } of pageSources) {
+      const headers = source.match(/<PageHeader[\s\S]*?\/>|<PageHeader[\s\S]*?action=/g) || [];
+      for (const header of headers) expect(header, name).not.toContain("description=");
+      // a heading followed by a one-line fixed grey sentence (the 指標說明 card's paragraph is content, not a subtitle)
+      expect(source, name).not.toMatch(/<\/h[23]>\s*\n\s*<p className="[^"]*text-slate-(400|500)[^"]*">[^{<\n]+<\/p>/);
+      // any bold label followed by a one-line fixed grey sentence
+      expect(source, name).not.toMatch(/font-(bold|semibold)[^\n]*<\/(h[1-4]|p)>\s*\n\s*<p className="[^"]*text-slate-(400|500)[^"]*">[^{<\n]+<\/p>/);
+      // fixed notes under a figure tile (data-driven subtext such as 儲蓄率 is fine)
+      expect(source, name).not.toMatch(/subtext="/);
+      // settings sections: a fixed description="…" right under the section title
+      if (name === "SettingsPage.tsx") expect(source, name).not.toMatch(/title="[^"]*"\s*\n\s*description="/);
+    }
+  });
+});
+
 describe("income and spending arrows mean the same thing on every page", () => {
   it("pages use the shared IncomeIcon / ExpenseIcon instead of picking arrows themselves", () => {
     for (const { name, source } of pageSources) {

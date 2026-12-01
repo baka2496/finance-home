@@ -849,7 +849,7 @@ export function EmptyState({
 }: {
   icon: ReactNode;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }) {
   return (
@@ -870,7 +870,7 @@ export function PageHeader({
 }: {
   eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }) {
   return (
@@ -880,7 +880,7 @@ export function PageHeader({
           <p className="mb-1 text-[13px] font-medium text-slate-500">{eyebrow}</p>
         )}
         <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-3xl">{title}</h1>
-        <p className="mt-1.5 text-sm text-slate-500">{description}</p>
+        {description && <p className="mt-1.5 text-sm text-slate-500">{description}</p>}
       </div>
       {action}
     </header>
