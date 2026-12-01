@@ -171,6 +171,20 @@ describe("the chosen look stays consistent", () => {
     expect(dashboard).toContain("本月支出重點");
     expect(dashboard).toContain("資產配置");
     expect(dashboard).toContain("資產走勢圖");
+    // The hero trend must be readable on its own: dates, amounts, change, high/low and a tooltip.
+    expect(dashboard).toContain("<NetWorthTrendChart trend={data.net_worth_trend} />");
+    const hero = readFileSync(join(srcDir, "NetWorthTrendChart.tsx"), "utf8");
+    expect(hero).toMatch(/<XAxis[\s\S]*scale="time"[\s\S]*tickFormatter={shortDate}/);
+    expect(hero).toMatch(/<YAxis[\s\S]*tickFormatter={compactAmount}/);
+    expect(hero).toContain("<Tooltip content={<TrendTooltip />}");
+    expect(readFileSync(join(srcDir, "netWorthTrend.ts"), "utf8")).toContain('{ key: "365", label: "365 天", days: 365 }');
+    // Keep it a plain line chart (user, 2026-12-01: UI was getting too complex): one line, no extra views or markers.
+    expect(hero.match(/<Area /g)).toHaveLength(1);
+    // User removed the savings chip and the 總資產 − 負債 line under the big number (2026-12-01);
+    // the tiles beside the card already show 本月儲蓄 and 總負債.
+    expect(dashboard).not.toMatch(/本月存下|本月超支|本月收支持平|總資產 \{money\(data\.assets\)\}/);
+    expect(hero).not.toMatch(/BarChart|ReferenceDot|ReferenceLine|CartesianGrid/);
+    expect(hero).not.toContain("<YAxis hide");
   });
 
   it("investments use figure tiles and the spending chart uses the shared palette", () => {

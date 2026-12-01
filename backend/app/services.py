@@ -716,12 +716,19 @@ def calculate_dashboard(db: Session, owner: str = "all") -> dict[str, Any]:
             {"month": month, "income": float(month_income), "expense": float(month_expense)}
         )
 
-    snapshots = db.scalars(
-        select(ValuationSnapshot)
-        .where(ValuationSnapshot.owner == owner)
-        .order_by(ValuationSnapshot.snapshot_date.asc())
-        .limit(180)
-    ).all()
+    # Newest 366 daily snapshots (enough for the 365 天 range), shown oldest → newest.
+    # Ordering ascending before the limit
+    # would freeze the chart on the first days once more snapshots exist.
+    snapshots = list(
+        reversed(
+            db.scalars(
+                select(ValuationSnapshot)
+                .where(ValuationSnapshot.owner == owner)
+                .order_by(ValuationSnapshot.snapshot_date.desc())
+                .limit(366)
+            ).all()
+        )
+    )
     return {
         "owner": owner,
         "owner_label": OWNER_LABELS.get(owner, "全部"),
