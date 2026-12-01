@@ -180,6 +180,9 @@ describe("the chosen look stays consistent", () => {
     expect(readFileSync(join(srcDir, "netWorthTrend.ts"), "utf8")).toContain('{ key: "7", label: "7 天"');
     // Keep it a plain line chart (user, 2026-12-01: UI was getting too complex): one line, no extra views or markers.
     expect(hero.match(/<Area /g)).toHaveLength(1);
+    // User removed the savings chip and the 總資產 − 負債 line under the big number (2026-12-01);
+    // the tiles beside the card already show 本月儲蓄 and 總負債.
+    expect(dashboard).not.toMatch(/本月存下|本月超支|本月收支持平|總資產 \{money\(data\.assets\)\}/);
     expect(hero).not.toMatch(/BarChart|ReferenceDot|ReferenceLine|CartesianGrid/);
     expect(hero).not.toContain("<YAxis hide");
   });

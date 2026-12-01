@@ -181,16 +181,6 @@ export default function DashboardPage() {
             <Card aria-label="淨資產" className="overflow-hidden p-5 pb-3 sm:p-6 sm:pb-3">
               <p className="text-sm text-slate-500">淨資產</p>
               <p className="mt-1 font-display text-[40px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-5xl"><Amount value={money(data.net_worth)} /></p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                {data.month_savings === 0 ? (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-600">本月收支持平</span>
-                ) : (
-                  <span className={saved ? "rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-700" : "rounded-full bg-red-50 px-2.5 py-1 text-[13px] font-semibold text-red-700"}>
-                    {saved ? "▲ 本月存下" : "▼ 本月超支"} {money(Math.abs(data.month_savings))}
-                  </span>
-                )}
-                <span>總資產 {money(data.assets)} − 負債 {money(data.liabilities)}</span>
-              </div>
               <NetWorthTrendChart trend={data.net_worth_trend} />
             </Card>
 
