@@ -5,9 +5,9 @@ export type TrendPoint = { date: string; assets: number; liabilities: number; ne
 export type TimedPoint = TrendPoint & { ts: number };
 
 export const TREND_RANGES = [
-  { key: "7", label: "7 天", days: 7 },
   { key: "30", label: "30 天", days: 30 },
   { key: "90", label: "90 天", days: 90 },
+  { key: "365", label: "365 天", days: 365 },
 ] as const;
 export type TrendRangeKey = (typeof TREND_RANGES)[number]["key"];
 

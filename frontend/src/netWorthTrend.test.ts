@@ -15,6 +15,7 @@ describe("net worth trend helpers", () => {
     expect(series.map((item) => item.date)).toEqual(["2026-08-01", "2026-11-10", "2026-11-20", "2026-12-01"]);
     expect(pickRange(series, "30").map((item) => item.date)).toEqual(["2026-11-10", "2026-11-20", "2026-12-01"]);
     expect(pickRange(series, "90").map((item) => item.date)).toEqual(["2026-11-10", "2026-11-20", "2026-12-01"]);
+    expect(pickRange(series, "365")).toHaveLength(4);
   });
 
   it("reports the change, high and low in money over the window", () => {

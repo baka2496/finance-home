@@ -3009,8 +3009,8 @@ def test_dashboard_net_worth_trend_keeps_the_newest_snapshots(client: TestClient
 
     db_gen = app.dependency_overrides[get_db]()
     db = next(db_gen)
-    start = date(2026, 1, 1)
-    for offset in range(200):
+    start = date(2025, 1, 1)
+    for offset in range(400):
         value = Decimal(1000 + offset)
         db.add(
             ValuationSnapshot(
@@ -3027,5 +3027,5 @@ def test_dashboard_net_worth_trend_keeps_the_newest_snapshots(client: TestClient
     trend = client.get("/api/dashboard").json()["net_worth_trend"]
     dates = [item["date"] for item in trend]
     assert dates == sorted(dates)
-    assert dates[-1] >= (start + timedelta(days=199)).isoformat()
-    assert len(trend) == 180
+    assert dates[-1] >= (start + timedelta(days=399)).isoformat()
+    assert len(trend) == 366

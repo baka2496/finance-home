@@ -42,7 +42,9 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
     return <p className="mt-3 pb-2 text-xs text-slate-400">累積兩天以上的餘額紀錄後，這裡會出現淨資產走勢</p>;
   }
 
-  const label = TREND_RANGES.find((item) => item.key === range)?.label;
+  const days = TREND_RANGES.find((item) => item.key === range)?.days ?? 0;
+  // With less history than the range (e.g. 365 天 but records start 4 months ago), say how long it really covers.
+  const label = summary && summary.first.ts === all[0].ts && summary.spanDays < days ? `${summary.spanDays} 天` : `${days} 天`;
   const change = summary?.change ?? 0;
   const tone = change > 0 ? "text-emerald-700" : change < 0 ? "text-red-700" : "text-slate-500";
 

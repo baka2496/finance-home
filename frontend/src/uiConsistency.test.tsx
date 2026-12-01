@@ -177,7 +177,7 @@ describe("the chosen look stays consistent", () => {
     expect(hero).toMatch(/<XAxis[\s\S]*scale="time"[\s\S]*tickFormatter={shortDate}/);
     expect(hero).toMatch(/<YAxis[\s\S]*tickFormatter={compactAmount}/);
     expect(hero).toContain("<Tooltip content={<TrendTooltip />}");
-    expect(readFileSync(join(srcDir, "netWorthTrend.ts"), "utf8")).toContain('{ key: "7", label: "7 天"');
+    expect(readFileSync(join(srcDir, "netWorthTrend.ts"), "utf8")).toContain('{ key: "365", label: "365 天", days: 365 }');
     // Keep it a plain line chart (user, 2026-12-01: UI was getting too complex): one line, no extra views or markers.
     expect(hero.match(/<Area /g)).toHaveLength(1);
     // User removed the savings chip and the 總資產 − 負債 line under the big number (2026-12-01);
