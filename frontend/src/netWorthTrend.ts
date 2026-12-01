@@ -8,7 +8,6 @@ export const TREND_RANGES = [
   { key: "7", label: "7 天", days: 7 },
   { key: "30", label: "30 天", days: 30 },
   { key: "90", label: "90 天", days: 90 },
-  { key: "all", label: "全部", days: null },
 ] as const;
 export type TrendRangeKey = (typeof TREND_RANGES)[number]["key"];
 
@@ -26,8 +25,8 @@ export function withTime(points: TrendPoint[]): TimedPoint[] {
 
 /** Keep the points inside the window ending at the newest snapshot. */
 export function pickRange(points: TimedPoint[], range: TrendRangeKey): TimedPoint[] {
-  const days = TREND_RANGES.find((item) => item.key === range)?.days ?? null;
-  if (!points.length || days === null) return points;
+  const days = TREND_RANGES.find((item) => item.key === range)?.days;
+  if (!points.length || !days) return points;
   const start = points[points.length - 1].ts - days * DAY;
   return points.filter((point) => point.ts >= start);
 }
@@ -52,20 +51,6 @@ export function summarize(points: TimedPoint[]): TrendSummary | null {
     if (point.net_worth < low.net_worth) low = point;
   }
   return { first, last, change: last.net_worth - first.net_worth, high, low, spanDays: Math.round((last.ts - first.ts) / DAY) };
-}
-
-export type DailyChange = { ts: number; date: string; change: number };
-
-/**
- * Change from the previous snapshot, one bar per snapshot after the first. This is the
- * movement of net worth, so deposits and spending count too — it is not investment profit.
- */
-export function dailyChanges(points: TimedPoint[]): DailyChange[] {
-  return points.slice(1).map((point, index) => ({
-    ts: point.ts,
-    date: point.date,
-    change: Math.round((point.net_worth - points[index].net_worth) * 100) / 100,
-  }));
 }
 
 /**
