@@ -3000,3 +3000,32 @@ def test_portfolio_margin_coin_m_contracts_are_read_from_papi(
     assert len(contracts) == 1
     assert contracts[0]["positionAmt"] == "0.09126848"
     assert contracts[0]["baseAsset"] == "BTC"
+
+
+def test_dashboard_net_worth_trend_keeps_the_newest_snapshots(client: TestClient):
+    from decimal import Decimal
+
+    from app.database import ValuationSnapshot
+
+    db_gen = app.dependency_overrides[get_db]()
+    db = next(db_gen)
+    start = date(2026, 1, 1)
+    for offset in range(200):
+        value = Decimal(1000 + offset)
+        db.add(
+            ValuationSnapshot(
+                snapshot_date=start + timedelta(days=offset),
+                owner="all",
+                assets=value,
+                liabilities=Decimal(0),
+                net_worth=value,
+            )
+        )
+    db.commit()
+    db_gen.close()
+
+    trend = client.get("/api/dashboard").json()["net_worth_trend"]
+    dates = [item["date"] for item in trend]
+    assert dates == sorted(dates)
+    assert dates[-1] >= (start + timedelta(days=199)).isoformat()
+    assert len(trend) == 180

@@ -29,6 +29,8 @@ import AttentionReminders from "../AttentionReminders";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Dashboard, Transaction } from "../types";
 import { useChartTheme } from "../chartTheme";
+import NetWorthTrendChart from "../NetWorthTrendChart";
+import { compactAmount, longDate, shortDate, withTime } from "../netWorthTrend";
 import { Amount, Badge, Button, Card, EmptyState, Figure, FigureRow, PageHeader, money, number } from "../ui";
 
 const accountLabels: Record<string, string> = {
@@ -180,29 +182,16 @@ export default function DashboardPage() {
               <p className="text-sm text-slate-500">淨資產</p>
               <p className="mt-1 font-display text-[40px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-5xl"><Amount value={money(data.net_worth)} /></p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span className={saved ? "rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-700" : "rounded-full bg-red-50 px-2.5 py-1 text-[13px] font-semibold text-red-700"}>
-                  {saved ? "▲ 本月存下" : "▼ 本月超支"} {money(Math.abs(data.month_savings))}
-                </span>
+                {data.month_savings === 0 ? (
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-600">本月收支持平</span>
+                ) : (
+                  <span className={saved ? "rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-700" : "rounded-full bg-red-50 px-2.5 py-1 text-[13px] font-semibold text-red-700"}>
+                    {saved ? "▲ 本月存下" : "▼ 本月超支"} {money(Math.abs(data.month_savings))}
+                  </span>
+                )}
                 <span>總資產 {money(data.assets)} − 負債 {money(data.liabilities)}</span>
               </div>
-              <div className={data.net_worth_trend.length > 1 ? "-mx-5 mt-3 h-28 sm:-mx-6" : "mt-3 pb-2"} aria-hidden="true">
-                {data.net_worth_trend.length > 1 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.net_worth_trend} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} accessibilityLayer={false}>
-                      <defs>
-                        <linearGradient id="heroTrendFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={chartTheme.ink} stopOpacity={0.22} />
-                          <stop offset="100%" stopColor={chartTheme.ink} stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <YAxis hide domain={["dataMin", "dataMax"]} />
-                      <Area type="monotone" dataKey="net_worth" stroke={chartTheme.ink} strokeWidth={2.2} fill="url(#heroTrendFill)" isAnimationActive={false} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <p className="text-xs text-slate-400">累積兩天以上的餘額紀錄後，這裡會出現淨資產走勢</p>
-                )}
-              </div>
+              <NetWorthTrendChart trend={data.net_worth_trend} />
             </Card>
 
             <FigureRow label="本月收支" className="mb-0 grid-cols-2">
@@ -263,7 +252,7 @@ export default function DashboardPage() {
               {data.net_worth_trend.length ? (
                 <div className="mt-5 h-[280px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data.net_worth_trend} accessibilityLayer={false}>
+                    <AreaChart data={withTime(data.net_worth_trend)} accessibilityLayer={false}>
                       <defs>
                         <linearGradient id="assetTrendFill" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor={chartTheme.ink} stopOpacity={0.14} />
@@ -271,14 +260,14 @@ export default function DashboardPage() {
                         </linearGradient>
                       </defs>
                       <CartesianGrid vertical={false} stroke={chartTheme.grid} />
-                      <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} />
+                      <XAxis dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={shortDate} tickLine={false} axisLine={false} minTickGap={24} />
                       <YAxis
                         tickLine={false}
                         axisLine={false}
                         width={62}
-                        tickFormatter={(value) => Math.abs(value) >= 10000 ? `${number(value / 10000, 0)}萬` : `${number(value / 1000, 0)}k`}
+                        tickFormatter={compactAmount}
                       />
-                      <Tooltip formatter={(value, name) => [money(Number(value)), name]} />
+                      <Tooltip labelFormatter={(value) => longDate(Number(value))} formatter={(value, name) => [money(Number(value)), name]} />
                       <Area type="monotone" dataKey="assets" name="總資產" stroke={chartTheme.ink} strokeWidth={2} fill="url(#assetTrendFill)" />
                       <Area type="monotone" dataKey="net_worth" name="淨資產" stroke={chartTheme.accent} strokeWidth={2.2} fill="transparent" />
                       <Area type="monotone" dataKey="liabilities" name="總負債" stroke={chartTheme.danger} strokeWidth={2} strokeDasharray="5 5" fill="transparent" />

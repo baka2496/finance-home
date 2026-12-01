@@ -171,6 +171,14 @@ describe("the chosen look stays consistent", () => {
     expect(dashboard).toContain("本月支出重點");
     expect(dashboard).toContain("資產配置");
     expect(dashboard).toContain("資產走勢圖");
+    // The hero trend must be readable on its own: dates, amounts, change, high/low and a tooltip.
+    expect(dashboard).toContain("<NetWorthTrendChart trend={data.net_worth_trend} />");
+    const hero = readFileSync(join(srcDir, "NetWorthTrendChart.tsx"), "utf8");
+    expect(hero).toMatch(/<XAxis[\s\S]*scale="time"[\s\S]*tickFormatter={shortDate}/);
+    expect(hero).toMatch(/<YAxis[\s\S]*tickFormatter={compactAmount}/);
+    expect(hero).toContain("<Tooltip content={<TrendTooltip />}");
+    expect(hero).toMatch(/最高[\s\S]*最低/);
+    expect(hero).not.toContain("<YAxis hide");
   });
 
   it("investments use figure tiles and the spending chart uses the shared palette", () => {
