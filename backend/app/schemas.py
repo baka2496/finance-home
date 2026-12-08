@@ -158,6 +158,11 @@ class RuleCreate(BaseModel):
     priority: int = 100
 
 
+class CategoryUpdate(BaseModel):
+    # Icon names are lucide-style slugs chosen from the app's icon picker.
+    icon: str = Field(min_length=1, max_length=30, pattern=r"^[a-z0-9-]+$")
+
+
 class RuleUpdate(BaseModel):
     keyword: str | None = Field(default=None, min_length=1, max_length=100)
     category_id: int | None = None

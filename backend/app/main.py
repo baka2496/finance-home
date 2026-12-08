@@ -63,6 +63,7 @@ from .schemas import (
     AuthLogin,
     BalanceCreate,
     BinanceConnectionCreate,
+    CategoryUpdate,
     FxRateCreate,
     InvestmentTradeCreate,
     LoanPaymentCreate,
@@ -887,6 +888,23 @@ def list_categories(db: DB):
         }
         for item in db.scalars(select(Category).order_by(Category.kind.desc(), Category.id)).all()
     ]
+
+
+@app.patch("/api/categories/{category_id}")
+def update_category(category_id: int, payload: CategoryUpdate, db: DB):
+    category = db.get(Category, category_id)
+    if not category:
+        raise HTTPException(404, "找不到分類")
+    category.icon = payload.icon
+    db.commit()
+    return {
+        "id": category.id,
+        "name": category.name,
+        "kind": category.kind,
+        "essential": category.essential,
+        "color": category.color,
+        "icon": category.icon,
+    }
 
 
 def transaction_query(account_id: int | None, month: str | None, owner: str, search: str = ""):

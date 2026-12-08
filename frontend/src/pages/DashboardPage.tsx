@@ -24,6 +24,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
+import { CategoryBadge, categoryTint, useCategoryIcons } from "../categoryIcons";
 import { ExpenseIcon, IncomeIcon } from "../flowIcons";
 import AttentionReminders from "../AttentionReminders";
 import { useOwnerFilter } from "../ownerFilter";
@@ -47,15 +48,9 @@ const accountLabels: Record<string, string> = {
 const todayLabel = () =>
   new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
 
-/** Same category name always gets the same tint, so 餐飲 looks the same everywhere. */
-function categoryTint(name: string, palette: string[]) {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return palette[hash % palette.length];
-}
-
 function RecentTransactions({ owner }: { owner: string }) {
   const chartTheme = useChartTheme();
+  const icons = useCategoryIcons();
   const recent = useQuery({
     queryKey: ["transactions", "recent", owner],
     queryFn: () => api<Transaction[]>(`/transactions?owner=${owner}&limit=12`),
@@ -81,16 +76,11 @@ function RecentTransactions({ owner }: { owner: string }) {
             const tint = categoryTint(item.category_name || "未分類", chartTheme.categorical);
             return (
               <li key={item.id} className="flex items-center gap-3 py-3">
-                <span
-                  className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-semibold"
-                  style={income ? undefined : { background: `${tint}1f`, color: tint }}
-                >
-                  {income ? (
-                    <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><IncomeIcon size={18} /></span>
-                  ) : (
-                    (item.category_name || "未").slice(0, 1)
-                  )}
-                </span>
+                <CategoryBadge
+                  name={item.category_name || "未分類"}
+                  icon={icons.get(item.category_name || "未分類")}
+                  tint={income ? "#059669" : tint}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium text-ink">{item.description}</p>
                   <p className="truncate text-xs text-slate-500">{item.category_name || "未分類"} · {item.transaction_date.slice(5).replace("-", "/")}</p>
@@ -111,6 +101,7 @@ export default function DashboardPage() {
   const [ownerFilter] = useOwnerFilter();
   const chartTheme = useChartTheme();
   const chartColors = chartTheme.categorical;
+  const icons = useCategoryIcons();
   const dashboard = useQuery({
     queryKey: ["dashboard", ownerFilter],
     queryFn: () => api<Dashboard>(`/dashboard?owner=${ownerFilter}`),
@@ -316,9 +307,7 @@ export default function DashboardPage() {
                     const tint = categoryTint(item.name, chartColors);
                     return (
                       <div key={item.name} className="flex items-center gap-3">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-xl text-sm font-semibold" style={{ background: `${tint}1f`, color: tint }}>
-                          {item.name.slice(0, 1)}
-                        </span>
+                        <CategoryBadge name={item.name} icon={icons.get(item.name)} tint={tint} size="sm" />
                         <div className="min-w-0 flex-1">
                           <div className="mb-1.5 flex items-center text-sm">
                             <span className="font-medium text-slate-700">{item.name}</span>

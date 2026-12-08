@@ -1,0 +1,85 @@
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Check } from "lucide-react";
+import { api } from "./api";
+import { CATEGORY_ICON_GROUPS, CategoryBadge, categoryTint } from "./categoryIcons";
+import { useChartTheme } from "./chartTheme";
+import type { Category } from "./types";
+import { Card, Dialog, cn } from "./ui";
+
+/** Lets the user pick the icon shown for each category (dashboard tiles, spending highlights). */
+export default function CategoryIconSettings({ categories }: { categories: Category[] }) {
+  const client = useQueryClient();
+  const palette = useChartTheme().categorical;
+  const [target, setTarget] = useState<Category | null>(null);
+  const save = useMutation({
+    mutationFn: ({ id, icon }: { id: number; icon: string }) =>
+      api<Category>(`/categories/${id}`, { method: "PATCH", body: JSON.stringify({ icon }) }),
+    onSuccess: (updated) => {
+      client.setQueryData<Category[]>(["categories"], (old) => old?.map((item) => (item.id === updated.id ? updated : item)));
+      setTarget(null);
+    },
+  });
+  const tintFor = (category: Category) => (category.kind === "income" ? "#059669" : categoryTint(category.name, palette));
+
+  return (
+    <Card className="settings-detail-card mt-6 overflow-hidden">
+      <ul className="grid grid-cols-3 gap-2 p-4 sm:grid-cols-5 lg:grid-cols-8">
+        {categories.map((category) => (
+          <li key={category.id}>
+            <button
+              type="button"
+              onClick={() => setTarget(category)}
+              className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 active:scale-95"
+              aria-label={`更換「${category.name}」的圖示`}
+            >
+              <CategoryBadge name={category.name} icon={category.icon} tint={tintFor(category)} />
+              <span className="w-full truncate text-center">{category.name}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <Dialog open={Boolean(target)} title={target ? `「${target.name}」的圖示` : ""} onClose={() => setTarget(null)}>
+        {target && (
+          <div className="space-y-4">
+            {CATEGORY_ICON_GROUPS.map((group) => (
+              <section key={group.label}>
+                <h3 className="mb-2 text-xs font-semibold text-slate-500">{group.label}</h3>
+                <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+                  {group.icons.map(([slug, Icon]) => {
+                    const selected = target.icon === slug;
+                    const tint = tintFor(target);
+                    return (
+                      <button
+                        key={slug}
+                        type="button"
+                        disabled={save.isPending}
+                        onClick={() => save.mutate({ id: target.id, icon: slug })}
+                        aria-label={slug}
+                        aria-pressed={selected}
+                        className={cn(
+                          "relative grid aspect-square place-items-center rounded-xl transition active:scale-95 disabled:opacity-60",
+                          selected ? "ring-2 ring-offset-1" : "hover:brightness-95",
+                        )}
+                        style={{ background: `${tint}1f`, color: tint, ...(selected ? { ["--tw-ring-color" as string]: tint } : {}) }}
+                      >
+                        <Icon size={20} />
+                        {selected && (
+                          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full text-white" style={{ background: tint }}>
+                            <Check size={11} strokeWidth={3} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+            {save.isError && <p className="text-sm text-rose-600">目前無法儲存圖示，請稍後再試。</p>}
+          </div>
+        )}
+      </Dialog>
+    </Card>
+  );
+}
