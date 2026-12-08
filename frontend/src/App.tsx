@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, type ReactNode, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -37,6 +37,11 @@ const TransactionsPage = lazy(() => import("./pages/TransactionsPage"));
 const InvestmentsPage = lazy(() => import("./pages/InvestmentsPage"));
 const AnalysisPage = lazy(() => import("./pages/AnalysisPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const GlassQuickAction = lazy(() => import("./GlassQuickAction"));
+// Plain frosted circle: shown while the glass library loads and whenever it cannot run.
+function FrostedQuickAction({ children }: { children: ReactNode }) {
+  return <div className="size-14 rounded-full bg-white/50 shadow-lift backdrop-blur-md">{children}</div>;
+}
 
 const primaryNavigation = [
   { to: "/", label: "總覽", icon: LayoutDashboard },
@@ -149,17 +154,26 @@ function GlobalOwnerBar() {
 
 function MobileQuickActions() {
   const navigate = useNavigate();
+  // Which renderer the glass ended up with ("webgl" on iPhone when refraction works, "blur" when it fell back).
+  const [renderer, setRenderer] = useState("pending");
+
+  const glassButton = (
+    <button
+      type="button"
+      aria-label="新增交易"
+      className="grid size-14 place-items-center rounded-full text-accent transition active:scale-95"
+      onClick={() => navigate("/transactions?quick=expense")}
+    >
+      <Plus size={27} strokeWidth={2.4} />
+    </button>
+  );
 
   return (
-    <div className="mobile-quick-actions fixed right-4 z-40 lg:hidden">
-      <button
-        type="button"
-        aria-label="新增交易"
-        className="grid size-14 place-items-center rounded-full bg-accent text-white shadow-lift transition active:scale-95"
-        onClick={() => navigate("/transactions?quick=expense")}
-      >
-        <Plus size={25} />
-      </button>
+    <div className="mobile-quick-actions fixed right-4 z-40 lg:hidden" data-glass-renderer={renderer}>
+      {/* Until the glass library loads, show the same button on a frosted CSS circle. */}
+      <Suspense fallback={<FrostedQuickAction>{glassButton}</FrostedQuickAction>}>
+        <GlassQuickAction fallback={<FrostedQuickAction>{glassButton}</FrostedQuickAction>} onRenderer={setRenderer}>{glassButton}</GlassQuickAction>
+      </Suspense>
     </div>
   );
 }
@@ -637,7 +651,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
           {showGlobalOwnerFilter ? <GlobalOwnerSelect compact /> : <div className="size-10" />}
         </div>
         <GlobalOwnerBar />
-        <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-7 sm:px-7 lg:px-10 lg:py-9">
+        <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-7 sm:px-7 lg:px-10 lg:py-9" id="app-main">
           <Suspense
             fallback={
               <div className="space-y-5">
