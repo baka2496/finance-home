@@ -98,6 +98,23 @@ input[type="time"]::-webkit-date-and-time-value {
   bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Phone "+" button as frosted glass: the brand colour stays, content behind it shows through blurred.
+   -webkit- prefix is what iPhone Safari needs. */
+.frosted-fab {
+  color: #fff;
+  background-color: rgb(91 108 240 / 72%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 35%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 10px 30px rgb(91 108 240 / 30%), 0 2px 8px rgb(15 23 42 / 12%);
+}
+.dark .frosted-fab {
+  color: #1a1917;
+  background-color: rgb(217 191 140 / 72%);
+  border-color: rgb(255 255 255 / 22%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 10px 30px rgb(0 0 0 / 45%);
+}
+
 /* Settings uses the same calm, task-first accordion on desktop and phones. */
 .settings-mobile-section {
   display: block;

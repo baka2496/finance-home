@@ -155,7 +155,7 @@ function MobileQuickActions() {
       <button
         type="button"
         aria-label="新增交易"
-        className="grid size-14 place-items-center rounded-full bg-accent text-white shadow-lift transition active:scale-95"
+        className="frosted-fab grid size-14 place-items-center rounded-full transition active:scale-95"
         onClick={() => navigate("/transactions?quick=expense")}
       >
         <Plus size={25} />

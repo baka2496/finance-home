@@ -142,6 +142,16 @@ describe("the chosen look stays consistent", () => {
   const ui = readFileSync(join(srcDir, "ui.tsx"), "utf8");
   const page = (name: string) => pageSources.find((item) => item.name === name)!.source;
 
+  it("the phone + button is frosted glass that also works on iPhone", () => {
+    // 2026-12-08: pure-CSS frosted glass replaced the solid button; iPhone Safari ignores it without the -webkit- prefix.
+    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    expect(app).toMatch(/className="frosted-fab /);
+    const rule = css.match(/\.frosted-fab \{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toMatch(/-webkit-backdrop-filter: blur\(/);
+    expect(rule).toMatch(/(^|\s)backdrop-filter: blur\(/);
+    expect(css).toMatch(/\.dark \.frosted-fab \{/);
+  });
+
   it("pages and shared parts never hard-code the retired greens", () => {
     const sources = [...pageSources, { name: "ui.tsx", source: ui }];
     for (const { name, source } of sources) {
