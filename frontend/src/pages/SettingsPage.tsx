@@ -17,11 +17,13 @@ import {
   RefreshCw,
   Save,
   Search,
+  Shapes,
   Sun,
   Trash2,
   Upload,
 } from "lucide-react";
 import { api, apiBlob } from "../api";
+import CategoryIconSettings from "../CategoryIconSettings";
 import { invalidateFinanceData } from "../appQueries";
 import { automationTimestamp, describeAutomationStatus, type AutomationStatus } from "../automationStatus";
 import { taipeiDateInputValue } from "../date";
@@ -1693,6 +1695,15 @@ export default function SettingsPage() {
           )}
         </div>
       </Card>
+      </MobileSettingsSection>
+
+      <MobileSettingsSection
+        id="category-icons"
+        icon={<Shapes size={18} />}
+        title="分類圖示"
+        status={categories.isError ? "載入失敗" : categories.isPending ? "載入中" : `${categories.data?.length || 0} 個分類`}
+      >
+        <CategoryIconSettings categories={categories.data || []} />
       </MobileSettingsSection>
     </>
   );

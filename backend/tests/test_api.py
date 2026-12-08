@@ -3029,3 +3029,18 @@ def test_dashboard_net_worth_trend_keeps_the_newest_snapshots(client: TestClient
     assert dates == sorted(dates)
     assert dates[-1] >= (start + timedelta(days=399)).isoformat()
     assert len(trend) == 366
+
+
+def test_category_icon_can_be_changed_by_the_user(client: TestClient):
+    food = next(item for item in client.get("/api/categories").json() if item["name"] == "餐飲")
+    assert food["icon"] == "utensils"
+
+    updated = client.patch(f"/api/categories/{food['id']}", json={"icon": "coffee"})
+    assert updated.status_code == 200
+    assert updated.json()["icon"] == "coffee"
+    again = next(item for item in client.get("/api/categories").json() if item["id"] == food["id"])
+    assert again["icon"] == "coffee"
+
+    assert client.patch(f"/api/categories/{food['id']}", json={"icon": "<script>"}).status_code == 422
+    assert client.patch(f"/api/categories/{food['id']}", json={"icon": ""}).status_code == 422
+    assert client.patch("/api/categories/99999", json={"icon": "coffee"}).status_code == 404
