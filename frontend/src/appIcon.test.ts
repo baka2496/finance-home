@@ -1,0 +1,30 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const root = join(__dirname, "..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+// 2026-12-09: the user replaced the old textured "g" with their gradient script "g".
+describe("app icon", () => {
+  const sources = { "index.html": read("index.html"), "manifest": read("public/manifest.webmanifest"), "App.tsx": read("src/App.tsx") };
+
+  it("every icon the app points to exists in public/", () => {
+    for (const [name, source] of Object.entries(sources)) {
+      for (const [, file] of source.matchAll(/["(]\/([\w-]+\.png)/g)) {
+        if (file.includes("cover")) continue;
+        expect(existsSync(join(root, "public", file)), `${name} → ${file}`).toBe(true);
+      }
+    }
+  });
+
+  it("uses the new gradient g icon everywhere, not the old one", () => {
+    for (const [name, source] of Object.entries(sources)) {
+      expect(source, name).not.toMatch(/finance-home-(icon|touch-icon|favicon)-?\d*\.png/);
+    }
+    expect(sources["index.html"]).toContain("/finance-home-g-favicon-32.png");
+    expect(sources["index.html"]).toContain("/finance-home-g-touch-icon.png");
+    expect(sources["manifest"]).toContain("/finance-home-g-icon-512.png");
+    expect(sources["App.tsx"]).toContain("/finance-home-g-icon-192.png");
+  });
+});

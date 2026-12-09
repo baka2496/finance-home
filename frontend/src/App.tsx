@@ -213,7 +213,7 @@ function Sidebar({
       >
         <div className="flex h-24 items-center gap-3 px-6">
           <img
-            src="/finance-home-icon-192.png"
+            src="/finance-home-g-icon-192.png"
             alt="財務居"
             className="size-11 shrink-0 rounded-[14px] object-cover shadow-soft"
           />
@@ -376,7 +376,7 @@ function LoginScreen() {
       <div className="absolute inset-0 bg-[url('/finance-home-cover.png?v=2')] bg-cover bg-center opacity-25" />
       <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/55 to-canvas" />
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-7 shadow-2xl backdrop-blur sm:p-9">
-        <img src="/finance-home-icon-192.png" alt="財務居" className="mx-auto size-24 rounded-3xl object-cover shadow-lg" />
+        <img src="/finance-home-g-icon-192.png" alt="財務居" className="mx-auto size-24 rounded-3xl object-cover shadow-lg" />
         <div className="mt-5 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">登入財務居</h1>
           <p className="mt-2 text-sm text-slate-500">輸入你的專屬密碼，才能查看雲端財務資料。</p>
@@ -478,7 +478,7 @@ function PublicInfoPage({ kind }: { kind: "privacy" | "terms" }) {
     <div className="min-h-screen bg-canvas px-4 py-10 text-slate-700 sm:px-6">
       <main className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-10">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-6">
-          <img src="/finance-home-icon-192.png" alt="財務居" className="size-12 rounded-2xl object-cover" />
+          <img src="/finance-home-g-icon-192.png" alt="財務居" className="size-12 rounded-2xl object-cover" />
           <div>
             <p className="text-lg font-bold text-forest">財務居</p>
             <p className="text-sm text-slate-400">Personal Finance</p>
@@ -631,7 +631,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
             <Menu size={20} />
           </button>
           <div className="flex items-center gap-2 font-bold text-forest">
-            <img src="/finance-home-icon-192.png" alt="" className="size-8 rounded-xl object-cover" />
+            <img src="/finance-home-g-icon-192.png" alt="" className="size-8 rounded-xl object-cover" />
             財務居
           </div>
           {showGlobalOwnerFilter ? <GlobalOwnerSelect compact /> : <div className="size-10" />}
