@@ -379,7 +379,7 @@ function LoginScreen() {
         <img src="/finance-home-g-icon-192.png" alt="財務居" className="mx-auto size-24 rounded-3xl object-cover shadow-lg" />
         <div className="mt-5 text-center">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">登入財務居</h1>
-          <p className="mt-2 text-sm text-slate-500">輸入你的專屬密碼，才能查看雲端財務資料。</p>
+          <p className="mt-2 text-sm text-slate-500">輸入密碼即可查看財務資料</p>
         </div>
         <div
           aria-live="polite"
@@ -403,10 +403,10 @@ function LoginScreen() {
             )}
           />
           {serverStatus === "ready"
-            ? "雲端伺服器已準備完成，可以立即登入。"
+            ? "伺服器已就緒，可以登入"
             : serverStatus === "error"
-              ? "雲端連線較慢，按下登入後會繼續嘗試。"
-              : "正在喚醒雲端伺服器，你可以先輸入密碼。"}
+              ? "連線較慢，登入時會再試"
+              : "正在連線，可先輸入密碼"}
         </div>
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
