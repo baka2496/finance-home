@@ -1,5 +1,37 @@
 const configuredApiUrl = String(import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-const API_BASE = configuredApiUrl ? `${configuredApiUrl}/api` : "/api";
+const DIRECT_API_BASE = configuredApiUrl ? `${configuredApiUrl}/api` : "/api";
+// Same-origin path that Netlify proxies to the backend (netlify.toml). Used when the
+// browser refuses the direct call, e.g. on a device inside the Tailscale network,
+// where the backend name resolves to a private 100.x address that Chrome blocks.
+const PROXY_API_BASE = "/api";
+const PROXY_FLAG_KEY = "finance:apiViaProxy";
+let useProxy = DIRECT_API_BASE !== PROXY_API_BASE && readProxyFlag();
+
+function readProxyFlag() {
+  try {
+    return sessionStorage.getItem(PROXY_FLAG_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Only reads fall back automatically, so a write is never sent twice. */
+export async function fetchWithProxyFallback(path: string, init: RequestInit): Promise<Response> {
+  const base = useProxy ? PROXY_API_BASE : DIRECT_API_BASE;
+  try {
+    return await fetch(`${base}${path}`, init);
+  } catch (error) {
+    const method = (init.method || "GET").toUpperCase();
+    if (base === PROXY_API_BASE || method !== "GET" || init.signal?.aborted) throw error;
+    useProxy = true;
+    try {
+      sessionStorage.setItem(PROXY_FLAG_KEY, "1");
+    } catch {
+      // Private mode may refuse storage; the in-memory flag still holds for this page.
+    }
+    return fetch(`${PROXY_API_BASE}${path}`, init);
+  }
+}
 const AUTH_TOKEN_KEY = "finance:authToken";
 
 // This is a deployment assertion, not the source of truth for a live session.
@@ -64,7 +96,7 @@ async function apiResponse(
   }
   const token = getAuthToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const response = await fetchWithProxyFallback(path, { ...options, headers });
   if (!response.ok) {
     let message = `操作失敗（${response.status}）`;
     try {
