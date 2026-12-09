@@ -9,7 +9,11 @@ describe("login page status line", () => {
     const app = readFileSync(join(__dirname, "App.tsx"), "utf8");
     const block = app.match(/\{serverStatus === "ready"\s*\?\s*"([^"]+)"\s*:\s*serverStatus === "error"\s*\?\s*"([^"]+)"\s*:\s*"([^"]+)"\}/);
     expect(block, "status messages not found").not.toBeNull();
-    for (const message of block!.slice(1)) expect([...message].length, message).toBeLessThanOrEqual(12);
+    for (const message of block!.slice(1)) {
+      expect([...message].length, message).toBeLessThanOrEqual(12);
+      // 2026-12-09: the user asked to drop everything after the comma; keep them as a short status only.
+      expect(message, message).not.toMatch(/[，,。]/);
+    }
   });
 
   it("the line under the title fits on one line on a phone", () => {

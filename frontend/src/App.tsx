@@ -403,10 +403,10 @@ function LoginScreen() {
             )}
           />
           {serverStatus === "ready"
-            ? "伺服器已就緒，可以登入"
+            ? "伺服器已就緒"
             : serverStatus === "error"
-              ? "連線較慢，登入時會再試"
-              : "正在連線，可先輸入密碼"}
+              ? "連線較慢"
+              : "正在連線"}
         </div>
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
