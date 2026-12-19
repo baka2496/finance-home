@@ -18,6 +18,7 @@ import {
 import { CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eraser, Loader2, Minus, Plus, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
+import { useDarkMode } from "./chartTheme";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "./date";
 
 export const cn = (...values: (string | false | null | undefined)[]) =>
@@ -961,6 +962,18 @@ export function PageHeader({
 }
 
 /** An icon with a small + or − in its corner: "add an account", "buy a holding". Keeps + alone for the add-a-transaction button. */
+export const APP_LOGO_LIGHT = "/finance-home-g-icon-192.png";
+export const APP_LOGO_DARK = "/finance-home-g-icon-dark-192.png";
+
+/**
+ * The 財務居 "g" icon. Dark mode gets the black-background version (2026-12-19: the cream tile
+ * looked out of place on the dark screens); the faint ring keeps the black tile's edge visible on dark cards.
+ */
+export function AppLogo({ className }: { className?: string }) {
+  const dark = useDarkMode();
+  return <img src={dark ? APP_LOGO_DARK : APP_LOGO_LIGHT} alt="財務居" data-app-logo={dark ? "dark" : "light"} className={cn("object-cover dark:ring-1 dark:ring-white/10", className)} />;
+}
+
 export function MarkedIcon({ icon, mark }: { icon: ReactNode; mark: "plus" | "minus" }) {
   return (
     <span className="relative inline-grid place-items-center" aria-hidden="true">

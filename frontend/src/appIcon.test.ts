@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 
 // 2026-12-09: the user replaced the old textured "g" with their gradient script "g".
 describe("app icon", () => {
-  const sources = { "index.html": read("index.html"), "manifest": read("public/manifest.webmanifest"), "App.tsx": read("src/App.tsx") };
+  const sources = { "index.html": read("index.html"), "manifest": read("public/manifest.webmanifest"), "App.tsx": read("src/App.tsx"), "ui.tsx": read("src/ui.tsx") };
 
   it("every icon the app points to exists in public/", () => {
     for (const [name, source] of Object.entries(sources)) {
@@ -25,6 +25,9 @@ describe("app icon", () => {
     expect(sources["index.html"]).toContain("/finance-home-g-favicon-32.png");
     expect(sources["index.html"]).toContain("/finance-home-g-touch-icon.png");
     expect(sources["manifest"]).toContain("/finance-home-g-icon-512.png");
-    expect(sources["App.tsx"]).toContain("/finance-home-g-icon-192.png");
+    // in-app logos go through <AppLogo>, which holds the light and the dark (black tile) versions
+    expect(sources["ui.tsx"]).toContain("/finance-home-g-icon-192.png");
+    expect(sources["ui.tsx"]).toContain("/finance-home-g-icon-dark-192.png");
+    expect(sources["App.tsx"]).toContain("<AppLogo ");
   });
 });

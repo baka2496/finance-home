@@ -34,7 +34,7 @@ import {
 } from "./api";
 import { invalidateFinanceData, prefetchPrimaryData, prefetchSecondaryData, preloadPageModules } from "./appQueries";
 import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
-import { Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
+import { AppLogo, Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const AccountsPage = lazy(() => import("./pages/AccountsPage"));
 const TransactionsPage = lazy(() => import("./pages/TransactionsPage"));
@@ -225,11 +225,7 @@ function Sidebar({
         )}
       >
         <div className="flex h-24 items-center gap-3 px-6">
-          <img
-            src="/finance-home-g-icon-192.png"
-            alt="財務居"
-            className="size-11 shrink-0 rounded-[14px] object-cover shadow-soft"
-          />
+          <AppLogo className="size-11 shrink-0 rounded-[14px] shadow-soft" />
           {!compact && (
             <div className="min-w-0">
               <div className="text-lg font-bold tracking-wide">財務居</div>
@@ -387,7 +383,7 @@ function LoginScreen() {
       <div className="absolute inset-0 bg-[url('/finance-home-cover.png?v=2')] bg-cover bg-center opacity-25" />
       <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/55 to-canvas" />
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-7 shadow-2xl backdrop-blur sm:p-9">
-        <img src="/finance-home-g-icon-192.png" alt="財務居" className="mx-auto size-24 rounded-3xl object-cover shadow-lg" />
+        <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />
         <div className="mt-5 text-center">
           <h1 className="sr-only">登入財務居</h1>
         </div>
@@ -489,7 +485,7 @@ function PublicInfoPage({ kind }: { kind: "privacy" | "terms" }) {
     <div className="min-h-screen bg-canvas px-4 py-10 text-slate-700 sm:px-6">
       <main className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-10">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-6">
-          <img src="/finance-home-g-icon-192.png" alt="財務居" className="size-12 rounded-2xl object-cover" />
+          <AppLogo className="size-12 rounded-2xl" />
           <div>
             <p className="text-lg font-bold text-forest">財務居</p>
             <p className="text-sm text-slate-400">Personal Finance</p>
