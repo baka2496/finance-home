@@ -193,10 +193,11 @@ describe("icons can be understood without words", () => {
   });
 
   it("every coloured text or pale background has a dark version", () => {
-    // 2026-12-19: dark brown warning text (text-amber-900) was unreadable and pale amber / mint patches glowed.
+    // 2026-12-19: dark brown warning text (text-amber-900) was unreadable and pale amber / mint patches glowed;
+    // the login card's border-white/70 showed as a bright white ring in dark mode.
     const css = readFileSync(join(srcDir, "index.css"), "utf8");
     const colours = "red|emerald|amber|blue|rose|orange|yellow|green|teal|cyan|sky|indigo|violet|purple|pink|fuchsia|lime";
-    const pattern = new RegExp(`(?<![\\w-])(hover:)?((?:text-(?:${colours})-[5-9]00)|(?:bg-(?:${colours})-(?:50|100)(?:/\\d+)?)|(?:border-(?:${colours})-[1-3]00))(?![\\w/-])`, "g");
+    const pattern = new RegExp(`(?<![\\w-])(hover:)?((?:text-(?:${colours})-[5-9]00)|(?:bg-(?:${colours})-(?:50|100)(?:/\\d+)?)|(?:border-(?:${colours})-[1-3]00)|(?:border-white(?:/\\d+)?))(?![\\w/-])`, "g");
     const used = new Set<string>();
     for (const file of sourceFiles) for (const match of readFileSync(file, "utf8").matchAll(pattern)) used.add(match[0]);
     const missing = [...used].filter((name) => {

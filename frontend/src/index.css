@@ -583,6 +583,11 @@ textarea {
   border-color: #4a2f2a;
 }
 
+/* The login card's white glass edge became a bright white ring on the dark card. */
+.dark .border-white\/70 {
+  border-color: #3a3630;
+}
+
 .dark .hover\:bg-emerald-50:hover,
 .dark .hover\:bg-emerald-50\/40:hover {
   background-color: rgb(159 211 168 / 16%);
