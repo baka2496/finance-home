@@ -17,7 +17,17 @@ import {
   Sparkles,
   SlidersHorizontal,
   Trash2,
+  Undo2,
   Upload,
+  Download,
+  Eye,
+  EyeOff,
+  FilterX,
+  CalendarDays,
+  CalendarRange,
+  RotateCcw,
+  Pencil,
+  ArchiveX,
 } from "lucide-react";
 import { api } from "../api";
 import TransactionCategory from "../TransactionCategory";
@@ -573,12 +583,8 @@ export default function TransactionsPage() {
         title="交易與現金流"
         action={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setImportOpen(true)}>
-              <Upload size={16} /> 匯入 CSV
-            </Button>
-            <Button onClick={openManualDialog}>
-              <Plus size={16} /> 新增交易
-            </Button>
+            <Button variant="secondary" icon={<Upload size={19} />} label="匯入 CSV" onClick={() => setImportOpen(true)} />
+            <Button icon={<Plus size={20} />} label="新增交易" onClick={openManualDialog} />
           </div>
         }
       />
@@ -588,20 +594,18 @@ export default function TransactionsPage() {
           key={pending.account_id}
           className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div>
-            <p className="font-semibold">{pending.account_name}有 {pending.count} 筆匯入明細尚未反映在餘額</p>
-            <p className="mt-1 text-sm text-amber-700">
-              同步後餘額會由 {money(pending.current_balance)} 變為 {money(pending.balance_after)}，且不會重複套用。
-            </p>
+          <div className="min-w-0">
+            <p className="font-semibold">{pending.account_name} · {pending.count}</p>
+            <p className="mt-1 text-sm tabular-nums text-amber-700">{money(pending.current_balance)} → {money(pending.balance_after)}</p>
+            <p className="sr-only">{pending.account_name}有 {pending.count} 筆匯入明細尚未反映在餘額，同步後不會重複套用。</p>
           </div>
           <Button
             variant="secondary"
-            className="shrink-0"
+            icon={<RefreshCw size={18} className={applyPendingCsvBalance.isPending ? "animate-spin" : ""} />}
+            label={applyPendingCsvBalance.isPending ? "同步中…" : "同步帳戶餘額"}
             onClick={() => applyPendingCsvBalance.mutate(pending.account_id)}
             disabled={applyPendingCsvBalance.isPending}
-          >
-            {applyPendingCsvBalance.isPending ? "同步中…" : "同步帳戶餘額"}
-          </Button>
+          />
         </div>
       ))}
 
@@ -617,7 +621,7 @@ export default function TransactionsPage() {
             <Search className="absolute left-3 top-3.5 text-slate-400" size={16} />
             <Input
               className="pl-9"
-              placeholder="搜尋摘要、分類或帳戶"
+              aria-label="搜尋摘要、分類或帳戶"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -637,20 +641,22 @@ export default function TransactionsPage() {
           </Select>
           <Button
             variant={advancedFiltersOpen || activeAdvancedFilterCount ? "secondary" : "ghost"}
-            className="justify-center whitespace-nowrap"
+            icon={<SlidersHorizontal size={19} />}
+            label={`更多篩選${activeAdvancedFilterCount > 0 ? `（${activeAdvancedFilterCount}）` : ""}`}
+            badge={activeAdvancedFilterCount || undefined}
+            className="justify-self-end"
             onClick={() => setAdvancedFiltersOpen((value) => !value)}
             aria-expanded={advancedFiltersOpen}
-          >
-            <SlidersHorizontal size={16} />
-            更多篩選{activeAdvancedFilterCount > 0 ? `（${activeAdvancedFilterCount}）` : ""}
-          </Button>
+          />
         </div>
-        {advancedFiltersOpen && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-sm [&>button]:h-8 [&>button]:px-3">
-          <Button variant="ghost" onClick={() => setMonth(currentMonth)}>本月</Button>
-          <Button variant="ghost" onClick={() => setMonth("")}>所有月份</Button>
-          <Button variant={excluded ? "secondary" : "ghost"} onClick={() => setFilters((value) => ({ ...value, excluded: !excluded, onlyUnclassified: false, page: 1 }))}>{excluded ? "返回一般交易" : "查看已排除"}</Button>
-          {(search || accountFilter || onlyUnclassified) && <Button variant="ghost" onClick={() => setFilters((value) => ({ ...value, search: "", account: "", onlyUnclassified: false, page: 1 }))}>清除篩選</Button>}
-          {!month && <span className="self-center text-slate-500">目前搜尋所有月份</span>}
+        {advancedFiltersOpen && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          <Button variant={month === currentMonth ? "secondary" : "ghost"} icon={<CalendarDays size={19} />} label="本月" aria-pressed={month === currentMonth} onClick={() => setMonth(currentMonth)} />
+          <Button variant={!month ? "secondary" : "ghost"} icon={<CalendarRange size={19} />} label="所有月份" aria-pressed={!month} onClick={() => setMonth("")} />
+          <Button variant={excluded ? "secondary" : "ghost"} icon={<ArchiveX size={19} />} label={excluded ? "返回一般交易" : "查看已排除"} aria-pressed={excluded} onClick={() => setFilters((value) => ({ ...value, excluded: !excluded, onlyUnclassified: false, page: 1 }))} />
+          {transferCount > 0 && <Button variant={showTransfers ? "secondary" : "ghost"} icon={<ArrowRightLeft size={19} />} label={showTransfers ? "隱藏帳戶互轉" : `顯示帳戶互轉（${transferCount}）`} badge={showTransfers ? undefined : transferCount} aria-pressed={showTransfers} onClick={() => setShowTransfers((current) => !current)} />}
+          {unclassifiedCount > 0 && <Button variant="ghost" icon={<Sparkles size={19} className={reclassifyTransactions.isPending ? "animate-pulse" : ""} />} label={reclassifyTransactions.isPending ? "整理中…" : `自動整理 ${unclassifiedCount} 筆未分類`} badge={unclassifiedCount} disabled={reclassifyTransactions.isPending} onClick={() => { setClassificationMessage(""); reclassifyTransactions.mutate(); }} />}
+          <Button variant="ghost" icon={<Link2 size={19} />} label="尋找帳戶間轉帳" disabled={excluded} onClick={() => setTransferOpen(true)} />
+          {(search || accountFilter || onlyUnclassified) && <Button variant="ghost" icon={<FilterX size={19} />} label="清除篩選" onClick={() => setFilters((value) => ({ ...value, search: "", account: "", onlyUnclassified: false, page: 1 }))} />}
         </div>}
         {(transactions.isFetching || search !== searchQuery) && (
           <div
@@ -658,67 +664,32 @@ export default function TransactionsPage() {
             role="status"
             aria-live="polite"
           >
-            <RefreshCw className="animate-spin" size={15} />
-            正在載入 {month ? monthLabel(month) : "所有月份"}的交易…
+            <RefreshCw className="animate-spin" size={15} aria-hidden="true" />
+            <span className="sr-only">正在載入 {month ? monthLabel(month) : "所有月份"}的交易…</span>
           </div>
         )}
       </Card>
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">
-          {excluded && "已排除 · 不列入統計 · "}
+        <p className="flex items-center gap-1.5 text-sm text-slate-500" aria-live="polite">
+          {excluded && <ArchiveX size={15} aria-label="已排除 · 不列入統計" />}
           {transactions.isPending ? (
-            "正在載入交易…"
+            <span className="sr-only">正在載入交易…</span>
           ) : (
-            <>共 <strong className="text-slate-800">{transactions.data?.total || 0}</strong> 筆交易</>
+            <><span className="sr-only">共</span><strong className="text-slate-800 tabular-nums">{transactions.data?.total || 0}</strong><span className="sr-only">筆交易</span></>
           )}
         </p>
         <div className="flex flex-wrap gap-2">
-          {!advancedFiltersOpen && unclassifiedCount > 0 && (
+          {unclassifiedCount > 0 && (
             <Button
               variant={onlyUnclassified ? "secondary" : "ghost"}
+              icon={<CircleAlert size={19} className="text-amber-600" />}
+              label={onlyUnclassified ? "顯示全部交易" : `只看未分類（${unclassifiedCount}）`}
+              badge={unclassifiedCount}
+              aria-pressed={onlyUnclassified}
               onClick={() => setOnlyUnclassified((current) => !current)}
-            >
-              <CircleAlert size={16} /> 待分類 {unclassifiedCount} 筆
-            </Button>
+            />
           )}
-          {advancedFiltersOpen && <>
-          {transferCount > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() => setShowTransfers((current) => !current)}
-            >
-              <ArrowRightLeft size={16} />
-              {showTransfers ? "隱藏帳戶互轉" : `顯示帳戶互轉（${transferCount}）`}
-            </Button>
-          )}
-          {unclassifiedCount > 0 && (
-            <Button
-              variant="ghost"
-              onClick={() => setOnlyUnclassified((current) => !current)}
-            >
-              {onlyUnclassified ? "顯示全部交易" : `只看未分類（${unclassifiedCount}）`}
-            </Button>
-          )}
-          {unclassifiedCount > 0 && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setClassificationMessage("");
-                reclassifyTransactions.mutate();
-              }}
-              disabled={reclassifyTransactions.isPending}
-            >
-              <Sparkles size={16} />
-              {reclassifyTransactions.isPending
-                ? "整理中…"
-                : `自動整理 ${unclassifiedCount} 筆未分類`}
-            </Button>
-          )}
-          <Button variant="ghost" disabled={excluded} onClick={() => setTransferOpen(true)}>
-            <Link2 size={16} /> 尋找帳戶間轉帳
-          </Button>
-          </>}
         </div>
       </div>
 
@@ -747,13 +718,13 @@ export default function TransactionsPage() {
         )}
       </div>}
       <Card className="overflow-hidden" aria-busy={transactions.isFetching}>
-        {transactions.isError && transactions.data && <p role="alert" className="p-4 text-sm text-amber-700">更新失敗，保留上次載入的交易。<Button onClick={() => transactions.refetch()}>重試</Button></p>}
+        {transactions.isError && transactions.data && <p role="alert" className="flex items-center gap-2 p-4 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">更新失敗，保留上次載入的交易。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => transactions.refetch()} /></p>}
         {transactions.isError && !transactions.data ? (
           <EmptyState
             icon={<CircleAlert size={25} />}
             title="交易資料載入失敗"
             description={(transactions.error as Error).message || "目前無法取得這個月份的交易，請稍後再試。"}
-            action={<Button onClick={() => transactions.refetch()}>重新載入</Button>}
+            action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => transactions.refetch()} />}
           />
         ) : transactions.isPending ? (
           <div className="space-y-1 p-4" role="status" aria-live="polite">
@@ -787,11 +758,11 @@ export default function TransactionsPage() {
                 : "你可以手動新增交易，或匯入銀行與信用卡提供的 CSV 明細。"
             }
             action={
-              excluded ? <Button onClick={() => updateFilter("excluded", false)}>返回一般交易</Button> : search.trim() || accountFilter ? <Button onClick={() => setFilters((value) => ({ ...value, search: "", account: "", page: 1 }))}>清除篩選</Button> : onlyUnclassified
-                ? <Button onClick={() => setOnlyUnclassified(false)}>顯示全部交易</Button>
+              excluded ? <Button icon={<Undo2 size={19} />} label="返回一般交易" onClick={() => updateFilter("excluded", false)} /> : search.trim() || accountFilter ? <Button icon={<FilterX size={19} />} label="清除篩選" onClick={() => setFilters((value) => ({ ...value, search: "", account: "", page: 1 }))} /> : onlyUnclassified
+                ? <Button icon={<Eye size={19} />} label="顯示全部交易" onClick={() => setOnlyUnclassified(false)} />
                 : !showTransfers && transferCount > 0 && !search.trim()
-                    ? <Button variant="secondary" onClick={() => setShowTransfers(true)}>查看帳戶互轉</Button>
-                : <Button onClick={() => setImportOpen(true)}>匯入交易</Button>
+                    ? <Button variant="secondary" icon={<ArrowRightLeft size={19} />} label="查看帳戶互轉" onClick={() => setShowTransfers(true)} />
+                : <div className="flex gap-3"><Button icon={<Plus size={20} />} label="新增第一筆交易" onClick={openManualDialog} /><Button variant="secondary" icon={<Upload size={19} />} label="匯入交易" onClick={() => setImportOpen(true)} /></div>
             }
           />
         ) : (
@@ -820,9 +791,9 @@ export default function TransactionsPage() {
                           {money(transaction.base_amount)}
                         </p>
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-                        <span>{transaction.transaction_date} · {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}</span>
-                        <span className="flex items-center gap-1">查看細項 <ChevronDown size={14} className="transition group-open:rotate-180" /></span>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
+                        <span className="tabular-nums">{transaction.transaction_date.slice(5).replace("-", "/")}<span className="sr-only"> · {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}</span></span>
+                        <ChevronDown size={16} aria-label="查看細項" className="transition group-open:rotate-180" />
                       </div>
                     </div>
                   </div>
@@ -853,7 +824,7 @@ export default function TransactionsPage() {
                       {transaction.fx_estimated ? " · 使用估算匯率" : ""}
                     </p>
                   )}
-                  {transaction.can_correct && <Button variant="secondary" onClick={() => setCorrecting(transaction)}>{transaction.excluded ? "查看／復原" : "更正／排除"}</Button>}
+                  {transaction.can_correct && <div className="flex justify-end"><Button variant="secondary" icon={transaction.excluded ? <Undo2 size={18} /> : <Pencil size={18} />} label={transaction.excluded ? "查看／復原" : "更正／排除"} onClick={() => setCorrecting(transaction)} /></div>}
                 </div>
               </details>
             ))}
@@ -907,7 +878,7 @@ export default function TransactionsPage() {
                       )}
                     </td>
                     <td className="px-3 py-3 text-right">
-                      {transaction.can_correct && <Button variant="ghost" aria-label={`${transaction.excluded ? "查看／復原" : "更正／排除"}：${transaction.description}`} className="h-9 px-1 text-xs font-medium" onClick={() => setCorrecting(transaction)}>{transaction.excluded ? "復原" : "編輯"}</Button>}
+                      {transaction.can_correct && <Button variant="ghost" icon={transaction.excluded ? <Undo2 size={17} /> : <Pencil size={17} />} label={`${transaction.excluded ? "查看／復原" : "更正／排除"}：${transaction.description}`} className="size-9" onClick={() => setCorrecting(transaction)} />}
                     </td>
                   </tr>
                 ))}
@@ -924,12 +895,13 @@ export default function TransactionsPage() {
         onClose={closeManualDialog}
         title="新增交易"
         description="記錄一筆收入、支出或帳戶轉帳。"
+        hideTitle
       >
-        <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="交易類型">
-          {(["expense", "income", "transfer", "loan_payment"] as const).map((kind) => <Button key={kind} variant="ghost" className={`px-1 text-xs ${manualScenario === kind ? "bg-white text-emerald-700 shadow-sm" : ""}`} aria-pressed={manualScenario === kind} disabled={createTransaction.isPending || createLoanPayment.isPending} onClick={() => chooseManualScenario(kind)}>{({ expense: "支出", income: "收入", transfer: "轉帳", loan_payment: "還款" })[kind]}</Button>)}
+        <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" role="group" aria-label="交易類型">
+          <KindChoices active={manualScenario} disabled={createTransaction.isPending || createLoanPayment.isPending} onChoose={chooseManualScenario} />
         </div>
         {manualScenario === "income" || manualScenario === "expense" ? (
-          accounts.isLoading ? <p role="status">正在載入帳戶…</p> : accounts.isError ? <div role="alert">無法載入帳戶<Button onClick={() => accounts.refetch()}>重試</Button></div> : (
+          accounts.isLoading ? <p role="status" className="sr-only">正在載入帳戶…</p> : accounts.isError ? <div role="alert" className="flex items-center gap-2 text-red-700"><CircleAlert size={18} aria-label="無法載入帳戶" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => accounts.refetch()} /></div> : (
             <QuickTransactionForm key={`${ownerFilter}-${manualScenario}`} kind={manualScenario} accounts={accounts.data || []} categories={categories.data || []} owner={ownerFilter} pending={createTransaction.isPending} error={createTransaction.error?.message} onSubmit={submitManual} onCancel={closeManualDialog} />
           )
         ) : (
@@ -984,18 +956,14 @@ export default function TransactionsPage() {
                         <Landmark size={20} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-800">目前沒有可選的貸款帳戶</p>
-                        <p className="mt-1 text-xs leading-5 text-slate-500">
-                          「車貸」固定花費是每月支出規則，不是貸款餘額帳戶。先建立貸款帳戶，才能分開記錄本金與利息。
-                        </p>
+                        <p className="sr-only">目前沒有可選的貸款帳戶。先建立貸款帳戶，才能分開記錄本金與利息。</p>
                         <Button
                           type="button"
                           variant="secondary"
-                          className="mt-3 w-full sm:w-auto"
+                          icon={<Plus size={20} />}
+                          label="建立貸款帳戶"
                           onClick={() => navigate("/accounts?quick=loan")}
-                        >
-                          <Plus size={16} /> 建立貸款帳戶
-                        </Button>
+                        />
                       </div>
                     </div>
                   </div>
@@ -1011,9 +979,7 @@ export default function TransactionsPage() {
                       <Input name="interest" type="number" inputMode="decimal" min="0" step="any" placeholder="0" required />
                     </Field>
                   </div>
-                  <p className="rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-500">
-                    系統會把本金用來降低貸款負債，利息列為支出；付款帳戶會扣除本金加利息。
-                  </p>
+                  <p className="sr-only">系統會把本金用來降低貸款負債，利息列為支出；付款帳戶會扣除本金加利息。</p>
                 </>
               )}
             </div>
@@ -1042,8 +1008,8 @@ export default function TransactionsPage() {
         title="帳戶轉帳"
         description="帳戶間移動資金，不列入收入或支出。"
       >
-        <div className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="group" aria-label="交易類型">
-          {(["expense", "income", "transfer", "loan_payment"] as const).map((kind) => <Button key={kind} variant="ghost" className={`px-1 text-xs ${kind === "transfer" ? "bg-white text-emerald-700 shadow-sm" : ""}`} aria-pressed={kind === "transfer"} disabled={createAccountTransfer.isPending} onClick={() => chooseManualScenario(kind)}>{({ expense: "支出", income: "收入", transfer: "轉帳", loan_payment: "還款" })[kind]}</Button>)}
+        <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" role="group" aria-label="交易類型">
+          <KindChoices active="transfer" disabled={createAccountTransfer.isPending} onChoose={chooseManualScenario} />
         </div>
         <form className="space-y-5" onSubmit={submitAccountTransfer}>
 
@@ -1083,7 +1049,7 @@ export default function TransactionsPage() {
             </Field>
           </div>
           {transferFromAccountId && transferFromAccountId === transferToAccountId && (
-            <p className="text-sm text-red-600">轉出與轉入帳戶不能相同。</p>
+            <p role="alert" className="flex items-center gap-2 text-sm text-red-600"><CircleAlert size={16} aria-hidden="true" />{"≠"}<span className="sr-only">轉出與轉入帳戶不能相同。</span></p>
           )}
           </div>
 
@@ -1101,7 +1067,7 @@ export default function TransactionsPage() {
                 label={`轉入金額（${transferToAccount.currency}，選填）`}
                 hint="不同幣別時，不填會用目前匯率估算；實際換匯金額不同時可手動填。"
               >
-              <Input name="to_amount" type="number" inputMode="decimal" min="0" step="any" placeholder="不填則自動估算" />
+              <Input name="to_amount" type="number" inputMode="decimal" min="0" step="any" placeholder="≈" />
             </Field>
           )}
           </div>
@@ -1138,14 +1104,15 @@ export default function TransactionsPage() {
               <div className="rounded-2xl bg-white p-4 text-emerald-700 shadow-sm">
                 <FileSpreadsheet size={28} />
               </div>
-              <p className="mt-5 font-semibold text-slate-800">選擇銀行或信用卡 CSV</p>
+              <span className="sr-only">選擇銀行或信用卡 CSV</span>
               <a
                 href="/transaction-template.csv"
                 download
-                className="mt-3 text-sm font-semibold text-emerald-700 hover:underline"
+                aria-label="下載標準 CSV 範本"
+                className="mt-5 grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
                 onClick={(event) => event.stopPropagation()}
               >
-                下載標準 CSV 範本
+                <Download size={20} aria-hidden="true" />
               </a>
               <input
                 type="file"
@@ -1160,7 +1127,7 @@ export default function TransactionsPage() {
                 }}
               />
             </label>
-            {inspectMutation.isPending && <p className="mt-4 text-center text-sm text-slate-500">正在讀取欄位…</p>}
+            {inspectMutation.isPending && <p role="status" className="mt-4 flex justify-center text-slate-500"><RefreshCw size={18} className="animate-spin" aria-label="正在讀取欄位…" /></p>}
             {inspectMutation.isError && <p className="mt-4 text-center text-sm text-red-600">{(inspectMutation.error as Error).message}</p>}
           </div>
         ) : importResult ? (
@@ -1199,14 +1166,14 @@ export default function TransactionsPage() {
               </div>
             )}
             <Button
-              className="mt-6"
+              className="mx-auto mt-6 size-12"
+              icon={<Check size={22} />}
+              label="完成"
               onClick={() => {
                 setImportOpen(false);
                 resetImport();
               }}
-            >
-              完成
-            </Button>
+            />
           </div>
         ) : (
           <div className="space-y-6">
@@ -1215,7 +1182,7 @@ export default function TransactionsPage() {
                 <p className="truncate font-medium text-slate-700">{csvFile?.name}</p>
                 <p className="mt-1 text-xs text-slate-400">{inspection.total_rows} 筆交易 · {inspection.encoding}</p>
               </div>
-              <Button variant="ghost" className="shrink-0" onClick={resetImport}>更換檔案</Button>
+              <Button variant="ghost" icon={<RefreshCw size={18} />} label="更換檔案" onClick={resetImport} />
             </div>
 
             <div className={`rounded-2xl border p-4 ${
@@ -1293,8 +1260,8 @@ export default function TransactionsPage() {
               open={advancedMappingOpen}
               onToggle={(event) => setAdvancedMappingOpen(event.currentTarget.open)}
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium text-slate-600">
-                進階欄位設定
+              <summary aria-label="進階欄位設定" className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-slate-600">
+                <SlidersHorizontal size={18} aria-hidden="true" />
                 <ChevronDown className="transition group-open:rotate-180" size={17} />
               </summary>
               <div className="grid gap-4 border-t border-slate-100 p-4 sm:grid-cols-2">
@@ -1310,11 +1277,13 @@ export default function TransactionsPage() {
             {importMutation.isError && <p className="text-sm text-red-600">{(importMutation.error as Error).message}</p>}
             <div className="flex justify-end">
               <Button
+                className="size-12"
+                icon={importMutation.isPending ? <RefreshCw size={22} className="animate-spin" /> : <Check size={22} />}
+                label={importMutation.isPending ? "匯入中…" : `匯入 ${inspection.total_rows} 筆資料`}
+                badge={importMutation.isPending ? undefined : inspection.total_rows}
                 onClick={() => importMutation.mutate()}
                 disabled={!mapping.account_id || !importMappingReady || importMutation.isPending}
-              >
-                {importMutation.isPending ? "匯入中…" : `匯入 ${inspection.total_rows} 筆資料`}
-              </Button>
+              />
             </div>
           </div>
         )}
@@ -1341,9 +1310,7 @@ export default function TransactionsPage() {
                   }, [])}
                 </div>
                 <div className="mt-4 flex justify-end">
-                  <Button variant="secondary" onClick={() => confirmTransfer.mutate(suggestion)} disabled={confirmTransfer.isPending}>
-                    <Check size={15} /> 確認為轉帳
-                  </Button>
+                  <Button variant="secondary" icon={<Check size={19} />} label="確認為轉帳" onClick={() => confirmTransfer.mutate(suggestion)} disabled={confirmTransfer.isPending} />
                 </div>
               </div>
             ))}
@@ -1373,4 +1340,20 @@ function MappingSelect({
       </Select>
     </Field>
   );
+}
+
+const KIND_CHOICES = [
+  { kind: "expense", label: "支出", Icon: ExpenseIcon },
+  { kind: "income", label: "收入", Icon: IncomeIcon },
+  { kind: "transfer", label: "轉帳", Icon: ArrowRightLeft },
+  { kind: "loan_payment", label: "還款", Icon: Landmark },
+] as const;
+
+/** 支出 / 收入 / 轉帳 / 還款 as four icons; the words are only the accessible names. */
+function KindChoices({ active, disabled, onChoose }: { active: ManualScenario | null; disabled: boolean; onChoose: (kind: ManualScenario) => void }) {
+  return <>{KIND_CHOICES.map(({ kind, label, Icon }) => (
+    <Button key={kind} variant="ghost" icon={<Icon size={22} />} label={label} aria-pressed={active === kind} disabled={disabled}
+      className={`h-12 w-full rounded-xl ${active === kind ? "bg-white text-accent shadow-sm" : "text-slate-500"}`}
+      onClick={() => onChoose(kind)} />
+  ))}</>;
 }

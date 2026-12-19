@@ -1,7 +1,11 @@
 import { type ChangeEvent, type FormEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  ArrowRight,
   BarChart3,
+  UserRound,
+  Clock,
+  HardDrive,
   Camera,
   ChevronLeft,
   Cloud,
@@ -109,6 +113,15 @@ function resizeProfileAvatar(file: File): Promise<string> {
   });
 }
 
+/** The mobile header shows which page you are on as its icon, not as a word. */
+function CurrentPageIcon() {
+  const location = useLocation();
+  const item = [...primaryNavigation, ...secondaryNavigation].find(({ to }) => to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
+  if (!item) return null;
+  const Icon = item.icon;
+  return <span className="grid size-8 place-items-center rounded-xl bg-accent-soft text-accent" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
+}
+
 function useShowGlobalOwnerFilter() {
   const location = useLocation();
   return globalOwnerPaths.has(location.pathname);
@@ -119,7 +132,7 @@ function GlobalOwnerSelect({ compact = false }: { compact?: boolean }) {
 
   return (
     <label className={cn("flex items-center gap-2", compact ? "text-xs" : "text-sm")}>
-      <span className={compact ? "sr-only" : "font-medium text-slate-500"}>目前查看</span>
+      <span className="sr-only">目前查看</span>
       <Select
         className={cn(compact ? "h-10 w-24" : "h-10 w-32")}
         value={ownerFilter}
@@ -142,7 +155,7 @@ function GlobalOwnerBar() {
   return (
     <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200/80 bg-canvas/90 px-10 backdrop-blur lg:flex">
       <GlobalOwnerSelect />
-      <p className="text-xs text-slate-400">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>
+      <p className="sr-only">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>
     </div>
   );
 }
@@ -220,7 +233,6 @@ function Sidebar({
           {!compact && (
             <div className="min-w-0">
               <div className="text-lg font-bold tracking-wide">財務居</div>
-              <div className="text-xs text-slate-400">Personal Finance</div>
             </div>
           )}
           <button
@@ -293,21 +305,19 @@ function Sidebar({
                 aria-label="更換大頭照"
                 title="更換大頭照"
               >
-                {avatar ? <img src={avatar} alt="我的大頭照" className="size-full object-cover" /> : "我"}
+                {avatar ? <img src={avatar} alt="我的大頭照" className="size-full object-cover" /> : <UserRound size={20} aria-hidden="true" />}
                 <span className="absolute inset-0 grid place-items-center bg-slate-950/45 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
                   <Camera size={16} />
                 </span>
               </button>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">
-                  {session.data_location === "cloud" ? "雲端財務資料" : "本機財務資料"}
-                </p>
-                <p className="truncate text-xs text-slate-500">
-                  {session.required ? "登入狀態：已登入" : session.data_location === "cloud" ? "儲存在雲端" : "儲存在這台電腦"}
+              <div className="min-w-0 text-slate-500">
+                <p className="flex items-center gap-1.5">
+                  {session.data_location === "cloud" ? <Cloud size={16} aria-hidden="true" /> : <HardDrive size={16} aria-hidden="true" />}
+                  <span className="sr-only">{session.data_location === "cloud" ? "雲端財務資料" : "本機財務資料"}，{session.required ? "登入狀態：已登入" : session.data_location === "cloud" ? "儲存在雲端" : "儲存在這台電腦"}</span>
                 </p>
                 {session.required && (
-                  <p className="truncate text-xs text-slate-400" title={formatSessionExpiration(session.session_expires_at)}>
-                    {`工作階段至 ${formatSessionExpiration(session.session_expires_at)}`}
+                  <p className="mt-1 flex items-center gap-1 truncate text-xs tabular-nums text-slate-400">
+                    <Clock size={12} aria-hidden="true" /><span className="sr-only">工作階段至 </span>{formatSessionExpiration(session.session_expires_at)}
                   </p>
                 )}
               </div>
@@ -315,10 +325,11 @@ function Sidebar({
             {avatarError && <p role="alert" className="mt-2 text-xs text-amber-700">{avatarError}</p>}
             {session.required && (
               <button
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                className="mt-3 flex w-full items-center justify-center rounded-full border border-slate-200 py-2 text-slate-600 hover:bg-slate-100"
                 onClick={clearAuthToken}
+                aria-label="登出"
               >
-                <LogOut size={14} /> 登出
+                <LogOut size={17} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -378,13 +389,13 @@ function LoginScreen() {
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-7 shadow-2xl backdrop-blur sm:p-9">
         <img src="/finance-home-g-icon-192.png" alt="財務居" className="mx-auto size-24 rounded-3xl object-cover shadow-lg" />
         <div className="mt-5 text-center">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">登入財務居</h1>
-          <p className="mt-2 text-sm text-slate-500">輸入密碼即可查看財務資料</p>
+          <h1 className="sr-only">登入財務居</h1>
         </div>
         <div
           aria-live="polite"
+          data-server-status={serverStatus}
           className={cn(
-            "mt-5 flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm",
+            "mx-auto mt-5 flex w-fit items-center gap-2 rounded-full px-3 py-2 text-sm",
             serverStatus === "ready"
               ? "bg-emerald-50 text-emerald-700"
               : serverStatus === "error"
@@ -402,15 +413,18 @@ function LoginScreen() {
                   : "animate-pulse bg-accent",
             )}
           />
-          {serverStatus === "ready"
-            ? "伺服器已就緒"
-            : serverStatus === "error"
-              ? "連線較慢"
-              : "正在連線"}
+          <Cloud size={17} aria-hidden="true" />
+          <span className="sr-only">
+            {serverStatus === "ready"
+              ? "伺服器已就緒"
+              : serverStatus === "error"
+                ? "連線較慢"
+                : "正在連線"}
+          </span>
         </div>
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
-            <span className="text-sm font-medium text-slate-700">登入密碼</span>
+            <span className="sr-only">登入密碼</span>
             <div className="relative">
               <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
               <Input
@@ -418,21 +432,20 @@ function LoginScreen() {
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="輸入密碼"
+                placeholder="••••••"
                 autoFocus
                 required
               />
             </div>
           </label>
-          {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-          <Button className="w-full" type="submit" disabled={pending}>
-            <Cloud size={16} />
-            {pending
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+          <Button className="mx-auto flex size-14" type="submit" disabled={pending} busy={pending}
+            icon={pending ? <RefreshCw size={22} className="animate-spin" /> : <ArrowRight size={24} />}
+            label={pending
               ? serverStatus === "waking"
                 ? "伺服器啟動中…"
                 : "登入中…"
-              : "登入雲端財務居"}
-          </Button>
+              : "登入雲端財務居"} />
         </form>
       </div>
     </div>
@@ -444,7 +457,7 @@ function AuthCheckingScreen({ slow = false }: { slow?: boolean }) {
     <div className="grid min-h-screen place-items-center bg-canvas px-4">
       <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-600 shadow-card">
         <RefreshCw className="animate-spin text-forest" size={18} />
-        {slow ? "雲端連線較慢，正在繼續確認…" : "正在確認登入狀態…"}
+        <span className="sr-only">{slow ? "雲端連線較慢，正在繼續確認…" : "正在確認登入狀態…"}</span>
       </div>
     </div>
   );
@@ -463,9 +476,7 @@ function AuthUnavailableScreen({ configurationError = false }: { configurationEr
             ? "為了保護財務資料，系統已停止顯示內容。請完成雲端前後端的登入設定後再試。"
             : "目前尚未連上雲端，系統會自動重新檢查。恢復連線後將自動繼續。"}
         </p>
-        <Button className="mt-5" onClick={() => window.dispatchEvent(new Event("finance:auth-changed"))}>
-          <RefreshCw size={16} /> 重新檢查
-        </Button>
+        <Button className="mx-auto mt-5" icon={<RefreshCw size={20} />} label="重新檢查" onClick={() => window.dispatchEvent(new Event("finance:auth-changed"))} />
       </div>
     </div>
   );
@@ -631,8 +642,8 @@ function FinanceApp({ session }: { session: AuthStatus }) {
             <Menu size={20} />
           </button>
           <div className="flex items-center gap-2 font-bold text-forest">
-            <img src="/finance-home-g-icon-192.png" alt="" className="size-8 rounded-xl object-cover" />
-            財務居
+            <img src="/finance-home-g-icon-192.png" alt="財務居" className="size-8 rounded-xl object-cover" />
+            <CurrentPageIcon />
           </div>
           {showGlobalOwnerFilter ? <GlobalOwnerSelect compact /> : <div className="size-10" />}
         </div>

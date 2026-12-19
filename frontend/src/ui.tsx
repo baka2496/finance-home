@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eraser, Loader2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "./date";
@@ -76,7 +76,7 @@ export function Figure({
   return (
     <div className={cn("card-surface min-w-0 rounded-2xl bg-white p-4 shadow-soft sm:p-5", className)}>
       {icon && <span className={cn("mb-3 grid size-8 place-items-center rounded-[10px]", figureIconTones[iconTone])}>{icon}</span>}
-      <p className="text-xs text-slate-500 sm:text-[13px]">{label}</p>
+      <p className={icon ? "sr-only" : "text-xs text-slate-500 sm:text-[13px]"}>{label}</p>
       <p className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
       {subtext && <p className="mt-1 truncate text-xs text-slate-400">{subtext}</p>}
     </div>
@@ -100,13 +100,27 @@ export function FigureRow({
   );
 }
 
+/**
+ * Buttons carry no visible words (2026-12-19 rule: the interface must be understood without reading).
+ * Pass `icon` + `label`: the icon is what people see, the label is only read out by screen readers
+ * and used as the accessible name. A small `badge` (a count) may sit on the icon.
+ */
 export function Button({
   variant = "primary",
   type = "button",
   className,
+  icon,
+  label,
+  badge,
+  busy = false,
+  children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost" | "danger";
+  icon?: ReactNode;
+  label?: string;
+  badge?: number | string;
+  busy?: boolean;
 }) {
   const styles = {
     primary: "bg-forest text-white shadow-sm hover:bg-slate-800",
@@ -114,16 +128,26 @@ export function Button({
     ghost: "text-slate-600 hover:bg-slate-100",
     danger: "bg-red-50 text-red-700 hover:bg-red-100",
   };
+  const iconOnly = icon !== undefined && label !== undefined;
   return (
     <button
       type={type}
+      aria-label={iconOnly ? label : undefined}
+      aria-busy={busy || undefined}
+      data-icon-button={iconOnly ? "true" : undefined}
       className={cn(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50",
+        "relative inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
+        iconOnly && "size-11 shrink-0 px-0",
         styles[variant],
         className,
       )}
       {...props}
-    />
+    >
+      {iconOnly ? <span className={cn("grid place-items-center", busy && "animate-pulse")} aria-hidden="true">{icon}</span> : children}
+      {iconOnly && badge !== undefined && badge !== 0 && badge !== "" && (
+        <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold leading-none text-white tabular-nums">{badge}</span>
+      )}
+    </button>
   );
 }
 
@@ -396,9 +420,9 @@ export function DateInput({
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
           {!required ? (
-            <button type="button" className="rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100" onClick={() => commit("")}>清除</button>
+            <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
           ) : <span />}
-          <button type="button" className="rounded-lg px-3 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50" onClick={() => commit(today)}>今天</button>
+          <button type="button" aria-label="今天" className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50" onClick={() => commit(today)}><CalendarCheck size={19} aria-hidden="true" /></button>
         </div>
       </PickerPopover>
     </>
@@ -493,18 +517,19 @@ export function MonthInput({
                   !selected && isCurrent && "text-emerald-700 ring-1 ring-inset ring-emerald-300",
                 )}
                 aria-pressed={selected}
+                aria-label={`${current}月`}
                 onClick={() => commit(monthValue)}
               >
-                {current}月
+                {current}
               </button>
             );
           })}
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
           {!required ? (
-            <button type="button" className="rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100" onClick={() => commit("")}>清除</button>
+            <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
           ) : <span />}
-          <button type="button" className="rounded-lg px-3 py-1.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50" onClick={() => commit(currentMonth)}>本月</button>
+          <button type="button" aria-label="本月" className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50" onClick={() => commit(currentMonth)}><CalendarCheck size={19} aria-hidden="true" /></button>
         </div>
       </PickerPopover>
     </>
@@ -593,7 +618,7 @@ export function Select({
         }}
       >
         <span className={cn("min-w-0 flex-1 truncate", !selectedOption && "text-slate-400")}>
-          {selectedOption?.label || "請選擇"}
+          {selectedOption?.label || <span aria-label="請選擇">—</span>}
         </span>
         <ChevronDown size={17} aria-hidden="true" className={cn("shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
@@ -677,7 +702,7 @@ export function Field({
     <label className="block min-w-0 max-w-full space-y-1.5">
       <span className="text-sm font-medium text-slate-700">{label}</span>
       {children}
-      {hint && <span className="block text-xs text-slate-400">{hint}</span>}
+      {hint && <span className="sr-only">{hint}</span>}
     </label>
   );
 }
@@ -696,27 +721,31 @@ export function FormStep({
   return (
     <section className="min-w-0 max-w-full space-y-3">
       <div>
-        <p className="text-sm font-semibold text-slate-800">{title}</p>
-        {description && <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>}
+        <p className="sr-only">{title}</p>
+        {description && <p className="sr-only">{description}</p>}
       </div>
       {children}
     </section>
   );
 }
 
+/** Optional fields folded behind a "more" (⋯) icon. The title is only read out by screen readers. */
 export function FormOptions({ title = "其他設定", children }: { title?: string; children: ReactNode }) {
-  return <details className="min-w-0 border-t border-slate-200 pt-3" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
-    <summary className="cursor-pointer rounded-md py-1 text-sm font-medium text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{title}</summary>
+  return <details className="group min-w-0 border-t border-slate-200 pt-3" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
+    <summary aria-label={title} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
+      <span className="sr-only">{title}</span>
+      <Ellipsis size={20} aria-hidden="true" className="transition group-open:rotate-90" />
+    </summary>
     <div className="mt-3 space-y-3">{children}</div>
   </details>;
 }
 
-export function FormActions({ onCancel, pending = false, disabled = false, label }: {
-  onCancel: () => void; pending?: boolean; disabled?: boolean; label: string;
+/** Save as a single ✓ icon; closing is the dialog's ✕, so there is no separate cancel button. */
+export function FormActions({ pending = false, disabled = false, label }: {
+  onCancel?: () => void; pending?: boolean; disabled?: boolean; label: string;
 }) {
   return <div className="mobile-safe-actions sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
-    <Button variant="ghost" onClick={onCancel} disabled={pending}>取消</Button>
-    <Button type="submit" disabled={pending || disabled}>{pending ? "儲存中…" : label}</Button>
+    <Button type="submit" icon={pending ? <Loader2 size={22} className="animate-spin" /> : <Check size={22} />} label={pending ? "儲存中…" : label} busy={pending} disabled={pending || disabled} className="size-12" />
   </div>;
 }
 
@@ -732,7 +761,7 @@ export function FormContext({
   return (
     <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
       <div>
-        <p className="text-xs text-slate-400">{label}</p>
+        <p className="sr-only">{label}</p>
         <p className="text-sm font-semibold text-slate-800">{value}</p>
       </div>
       {action}
@@ -747,6 +776,7 @@ export function Dialog({
   children,
   onClose,
   size = "md",
+  hideTitle = false,
 }: {
   open: boolean;
   title: string;
@@ -754,6 +784,8 @@ export function Dialog({
   children: ReactNode;
   onClose: () => void;
   size?: "md" | "lg" | "xl";
+  /** Keep the title for screen readers only (the content speaks for itself). */
+  hideTitle?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -820,8 +852,8 @@ export function Dialog({
       >
         <div className="z-10 flex shrink-0 items-start justify-between border-b border-slate-100 bg-white/95 px-4 py-4 backdrop-blur sm:px-6 sm:py-5">
           <div>
-            <h2 id={titleId} className="font-display text-xl font-semibold tracking-tight text-ink">{title}</h2>
-            {description && <p id={descriptionId} className="mt-1 text-sm text-slate-500">{description}</p>}
+            <h2 id={titleId} className={hideTitle ? "sr-only" : "font-display text-xl font-semibold tracking-tight text-ink"}>{title}</h2>
+            {description && <p id={descriptionId} className="sr-only">{description}</p>}
           </div>
           <button
             onClick={onClose}
@@ -855,8 +887,8 @@ export function EmptyState({
   return (
     <div className="flex min-h-56 flex-col items-center justify-center px-6 text-center">
       <div className="mb-4 rounded-2xl bg-accent-soft p-4 text-accent">{icon}</div>
-      <h3 className="font-semibold text-slate-800">{title}</h3>
-      <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{description}</p>
+      <h3 className="sr-only">{title}</h3>
+      {description && <p className="sr-only">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -874,14 +906,9 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        {eyebrow && (
-          <p className="mb-1 text-[13px] font-medium text-slate-500">{eyebrow}</p>
-        )}
-        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1.5 text-sm text-slate-500">{description}</p>}
-      </div>
+    <header className={action ? "mb-5 flex items-center justify-end gap-2" : "contents"} data-eyebrow={eyebrow || undefined}>
+      <h1 className="sr-only">{title}</h1>
+      {description && <p className="sr-only">{description}</p>}
       {action}
     </header>
   );

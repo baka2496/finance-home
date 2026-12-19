@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
   AlertTriangle,
+  Check,
+  RotateCcw,
   CalendarDays,
   CheckCircle2,
   CircleHelp,
@@ -254,8 +256,8 @@ export default function AnalysisPage() {
         title="財務健康分析"
       />
 
-      {!primaryError && (health.isError || dashboard.isError) && <p role="alert" className="mb-4 text-amber-800">更新失敗，目前保留上次的分析。<Button onClick={() => { health.refetch(); dashboard.refetch(); }}>重試</Button></p>}
-      {spending.isError && spending.data && <p role="alert" className="mb-4 text-amber-800">消費資料更新失敗，目前保留上次結果。<Button onClick={() => spending.refetch()}>重試</Button></p>}
+      {!primaryError && (health.isError || dashboard.isError) && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-800"><AlertTriangle size={18} aria-hidden="true" /><span className="sr-only">更新失敗，目前保留上次的分析。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => { health.refetch(); dashboard.refetch(); }} /></p>}
+      {spending.isError && spending.data && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-800"><AlertTriangle size={18} aria-hidden="true" /><span className="sr-only">消費資料更新失敗，目前保留上次結果。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => spending.refetch()} /></p>}
       {(deleteRecurring.isError || ignoreDetectedRecurring.isError) && <p role="alert" className="mb-4 text-red-700">固定花費尚未移除，請重試。{deleteRecurring.error?.message || ignoreDetectedRecurring.error?.message}</p>}
       {primaryError ? (
         <Card>
@@ -263,7 +265,7 @@ export default function AnalysisPage() {
             icon={<AlertTriangle size={24} />}
             title="財務分析載入失敗"
             description="資料仍安全保留，請檢查連線後重新載入。"
-            action={<Button onClick={() => { health.refetch(); dashboard.refetch(); }}>重新載入</Button>}
+            action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => { health.refetch(); dashboard.refetch(); }} />}
           />
         </Card>
       ) : primaryLoading || !data ? (
@@ -282,11 +284,9 @@ export default function AnalysisPage() {
       ) : (
         <>
           <Card className="p-5 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-bold text-ink">財務提醒</h2>
-              </div>
-              <Badge tone={validIndicatorCount === 3 ? "green" : "amber"}>{validIndicatorCount}/3 指標有資料</Badge>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-slate-400"><Gauge size={20} aria-hidden="true" /><span className="sr-only">財務提醒</span></h2>
+              <Badge tone={validIndicatorCount === 3 ? "green" : "amber"}>{validIndicatorCount}/3<span className="sr-only"> 指標有資料</span></Badge>
             </div>
 
             <div className="mt-5 grid gap-6 md:grid-cols-3">
@@ -300,14 +300,12 @@ export default function AnalysisPage() {
                       <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.state.iconClass}`}>
                         {isMissing ? <CircleHelp size={18} /> : needsAttention ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
                       </div>
-                      <Badge tone={item.state.badgeTone}>{item.state.label}</Badge>
+                      <span className="sr-only">{item.state.label}</span>
                     </div>
                     <p className="mt-4 text-xs text-slate-500">{item.label}</p>
                     <p className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">{componentValue(item.key, value)}</p>
                     {(needsAttention || isMissing) && (
-                      <p className={`mt-4 rounded-xl px-3 py-2 text-xs leading-5 ${needsAttention ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
-                        {item.state.message}
-                      </p>
+                      <p className="sr-only">{item.state.message}</p>
                     )}
                   </div>
                 );
@@ -319,14 +317,14 @@ export default function AnalysisPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><PieChartIcon size={18} /></div>
-                <div>
-                  <h2 className="font-bold text-ink">本月消費分布</h2>
-                  <p className="mt-1 text-xs text-slate-400">{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
+                <div className="sr-only">
+                  <h2>本月消費分布</h2>
+                  <p>{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
                 </div>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-slate-400">查看月份</span>
+                  <span className="sr-only">查看月份</span>
                   <MonthInput
                     className="w-full sm:w-44"
                     value={selectedMonth}
@@ -334,7 +332,7 @@ export default function AnalysisPage() {
                   />
                 </label>
                 <div className="rounded-xl bg-slate-50 px-4 py-2.5 sm:min-w-32 sm:text-right">
-                  <p className="text-xs text-slate-400">當月總支出</p>
+                  <p className="sr-only">當月總支出</p>
                   {spending.isPending
                     ? <Skeleton className="mt-1 h-6 w-24 sm:ml-auto" />
                     : <p className="mt-0.5 font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(totalExpense)} /> : "—"}</p>}
@@ -344,9 +342,9 @@ export default function AnalysisPage() {
 
             {spending.isError && !spending.data ? (
               <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
-                <p className="text-sm font-semibold text-amber-900">這個月份的消費資料載入失敗</p>
-                <p className="mt-1 text-xs text-amber-700">目前不會顯示 TWD 0，以免誤以為沒有消費。</p>
-                <Button className="mt-4" variant="secondary" onClick={() => spending.refetch()}>重新載入</Button>
+                <AlertTriangle size={22} className="mx-auto text-amber-700" aria-hidden="true" />
+                <p className="sr-only">這個月份的消費資料載入失敗。目前不會顯示 TWD 0，以免誤以為沒有消費。</p>
+                <Button className="mx-auto mt-4" variant="secondary" icon={<RotateCcw size={19} />} label="重新載入" onClick={() => spending.refetch()} />
               </div>
             ) : spending.isPending ? (
               <div className="mt-6 grid gap-7 lg:grid-cols-[320px_1fr] lg:items-center" aria-busy="true">
@@ -389,7 +387,7 @@ export default function AnalysisPage() {
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-                      <p className="text-xs text-slate-400">總消費</p>
+                      <p className="sr-only">總消費</p>
                       <p className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-800"><Amount value={money(totalExpense)} /></p>
                     </div>
                   </div>
@@ -432,20 +430,15 @@ export default function AnalysisPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
-                <div>
-                  <h2 className="font-bold text-ink">每月固定花費</h2>
-                </div>
+                <h2 className="sr-only">每月固定花費</h2>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Button variant="secondary" onClick={() => setIgnoredRecurringOpen(true)}>
-                  <EyeOff size={16} /> 已忽略／停用
-                  {ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}
-                </Button>
-                <Button variant="secondary" onClick={openNewRecurring}>
-                  <Plus size={16} /> 自訂固定花費
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="secondary" icon={<EyeOff size={19} />} label={`已忽略／停用${ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}`} badge={ignoredRecurring.data?.length || undefined} onClick={() => setIgnoredRecurringOpen(true)} />
+                  <Button variant="secondary" icon={<Plus size={20} />} label="自訂固定花費" onClick={openNewRecurring} />
+                </div>
                 <div className="rounded-xl bg-slate-50 px-4 py-3 sm:text-right">
-                  <p className="text-xs text-slate-400">預估每月固定支出</p>
+                  <p className="sr-only">預估每月固定支出</p>
                   <p className="mt-0.5 font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(spending.data.estimated_recurring_total || 0)} /> : "—"}</p>
                 </div>
               </div>
@@ -533,7 +526,7 @@ export default function AnalysisPage() {
                           </div>
                         ) : item.source === "detected" && item.account_id ? (
                           <div className="flex justify-end sm:mt-2">
-                            <Button variant="ghost" className="h-9 px-2 text-xs" onClick={() => openEditRecurring(item)}>確認／改名</Button>
+                            <Button variant="ghost" icon={<Pencil size={16} />} label={`確認／改名 ${item.name}`} className="size-9" onClick={() => openEditRecurring(item)} />
                             <button
                               type="button"
                               className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
@@ -559,12 +552,10 @@ export default function AnalysisPage() {
                 icon={<Repeat2 size={24} />}
                 title="還沒有辨識到固定花費"
                 description="可以自行建立房貸、車貸、信貸、月費與訂閱；交易重複出現後也會自動辨識。"
-                action={<Button onClick={openNewRecurring}>建立第一筆固定花費</Button>}
+                action={<Button icon={<Plus size={22} />} label="建立第一筆固定花費" className="size-14" onClick={openNewRecurring} />}
               />
             )}
-            <p className="mt-4 text-xs leading-5 text-slate-400">
-              固定花費僅供每月預估，不會直接扣款。確認後會持續保留；實際消費匯入時標示「當月已發生」。停用或忽略不會刪除交易。
-            </p>
+            <p className="sr-only">固定花費僅供每月預估，不會直接扣款。確認後會持續保留；實際消費匯入時標示「當月已發生」。停用或忽略不會刪除交易。</p>
           </Card>
 
           <Dialog
@@ -574,9 +565,9 @@ export default function AnalysisPage() {
             description="已確認項目恢復後會持續顯示；自動辨識項目恢復後會重新依交易判斷。"
           >
             {recurringDefinitions.data?.filter((item) => !item.active).map((item) => (
-              <div key={item.id} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span>{item.name} · 已停用</span><Button variant="secondary" disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)}>恢復固定花費</Button></div>
+              <div key={item.id} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="flex items-center gap-2">{item.name}<EyeOff size={14} className="text-slate-400" aria-label="已停用" /></span><Button variant="secondary" icon={<Undo2 size={19} />} label={`恢復固定花費 ${item.name}`} disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)} /></div>
             ))}
-            {recurringDefinitions.isError && <p role="alert" className="text-sm text-red-700">停用項目載入失敗<Button onClick={() => recurringDefinitions.refetch()}>重試</Button></p>}
+            {recurringDefinitions.isError && <p role="alert" className="flex items-center gap-2 text-red-700"><AlertTriangle size={18} aria-label="停用項目載入失敗" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => recurringDefinitions.refetch()} /></p>}
             {restoreIgnoredRecurring.isError && <p role="alert" className="text-sm text-red-700">{restoreIgnoredRecurring.error.message}</p>}
             {resumeRecurring.isError && <p role="alert" className="text-sm text-red-600">{resumeRecurring.error.message}</p>}
             {ignoredRecurring.isPending ? (
@@ -589,7 +580,7 @@ export default function AnalysisPage() {
                 icon={<AlertTriangle size={24} />}
                 title="無法載入已忽略項目"
                 description="請檢查連線後重新載入。"
-                action={<Button onClick={() => ignoredRecurring.refetch()}>重新載入</Button>}
+                action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => ignoredRecurring.refetch()} />}
               />
             ) : ignoredRecurring.data?.length ? (
               <div className="space-y-3">
@@ -601,11 +592,11 @@ export default function AnalysisPage() {
                     </div>
                     <Button
                       variant="secondary"
+                      icon={<Undo2 size={19} />}
+                      label={`恢復辨識 ${item.name}`}
                       disabled={restoreIgnoredRecurring.isPending}
                       onClick={() => restoreIgnoredRecurring.mutate(item.id)}
-                    >
-                      <Undo2 size={16} /> 恢復辨識
-                    </Button>
+                    />
                   </div>
                 ))}
               </div>
@@ -701,10 +692,8 @@ export default function AnalysisPage() {
 
               {saveRecurring.isError && <p className="text-sm text-red-600">{(saveRecurring.error as Error).message}</p>}
               <div className="mobile-safe-actions sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-                <Button type="button" variant="ghost" onClick={() => setRecurringOpen(false)}>取消</Button>
-                <Button type="submit" disabled={saveRecurring.isPending}>
-                  {saveRecurring.isPending ? "儲存中…" : editingRecurringId ? "儲存修改" : recurringDraft.match_name ? "確認並持續追蹤" : "建立固定花費"}
-                </Button>
+                <Button type="submit" icon={<Check size={22} />} className="size-12" busy={saveRecurring.isPending} disabled={saveRecurring.isPending}
+                  label={saveRecurring.isPending ? "儲存中…" : editingRecurringId ? "儲存修改" : recurringDraft.match_name ? "確認並持續追蹤" : "建立固定花費"} />
               </div>
             </form>
           </Dialog>
@@ -713,9 +702,7 @@ export default function AnalysisPage() {
             <Card className="p-6">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
-                <div>
-                  <h2 className="font-bold text-ink">現金流趨勢</h2>
-                </div>
+                <h2 className="sr-only">現金流趨勢</h2>
               </div>
               <div className="mt-5 h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -734,9 +721,7 @@ export default function AnalysisPage() {
             <Card className="p-6">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600"><Lightbulb size={18} /></div>
-                <div>
-                  <h2 className="font-bold text-ink">本月建議</h2>
-                </div>
+                <h2 className="sr-only">本月建議</h2>
               </div>
               {recommendations.length ? (
                 <div className="mt-5 space-y-3">
@@ -755,18 +740,17 @@ export default function AnalysisPage() {
             </Card>
           </div>
 
-          <Card className="mt-6 p-6">
-            <div className="flex items-start gap-4">
-              <div className="rounded-2xl bg-slate-100 p-3 text-slate-600"><Gauge size={20} /></div>
+          <section className="sr-only">
+            <div>
               <div>
-                <h2 className="font-bold text-slate-800">指標說明</h2>
-                <p className="mt-2 text-sm leading-7 text-slate-500">
+                <h2>指標說明</h2>
+                <p>
                   儲蓄率＝（近 90 天平均月收入－平均月支出）÷平均月收入；緊急預備金＝流動資產÷平均必要支出；
                   負債支出比＝近 90 天平均每月還款÷平均月收入。這些數字只用於提醒，不會再合併成容易誤解的總分。
                 </p>
               </div>
             </div>
-          </Card>
+          </section>
         </>
       )}
     </>

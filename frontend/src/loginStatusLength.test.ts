@@ -16,10 +16,12 @@ describe("login page status line", () => {
     }
   });
 
-  it("the line under the title fits on one line on a phone", () => {
+  it("the login card shows no subtitle and keeps the title for screen readers only", () => {
+    // 2026-12-19: the interface should work without reading; the app icon, a cloud status dot,
+    // the password field and an arrow button are all that is shown.
     const app = readFileSync(join(__dirname, "App.tsx"), "utf8");
-    const subtitle = app.match(/<h1[^>]*>登入財務居<\/h1>\s*<p[^>]*>([^<]+)<\/p>/);
-    expect(subtitle, "subtitle not found").not.toBeNull();
-    expect([...subtitle![1]].length).toBeLessThanOrEqual(16);
+    expect(app).toMatch(/<h1 className="sr-only">登入財務居<\/h1>/);
+    expect(app).not.toMatch(/<h1[^>]*>登入財務居<\/h1>\s*<p/);
+    expect(app).not.toContain("輸入密碼即可查看財務資料");
   });
 });

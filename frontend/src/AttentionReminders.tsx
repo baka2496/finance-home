@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "./api";
+import { ChevronRight, CircleAlert, RotateCcw } from "lucide-react";
 import { Button, Card } from "./ui";
 
 interface Reminder { id: string; label: string; action: string; href: string; tone: "info" | "warning" }
 export default function AttentionReminders({ owner }: { owner: string }) {
   const reminders = useQuery({ queryKey: ["attention", owner], queryFn: () => api<Reminder[]>(`/attention?owner=${owner}`) });
-  if (reminders.isError) return <div role="alert" className="mb-5 text-sm text-amber-700">提醒暫時無法更新；下方財務資料仍可查看。<Button variant="ghost" onClick={() => reminders.refetch()}>重試提醒</Button></div>;
+  if (reminders.isError) return <div role="alert" className="mb-5 flex items-center gap-2 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">提醒暫時無法更新；下方財務資料仍可查看。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試提醒" onClick={() => reminders.refetch()} /></div>;
   if (!reminders.data?.length) return null;
-  return <Card className="mb-6 p-4 sm:p-5"><h2 className="font-semibold">待處理事項</h2><ul className="mt-2 divide-y divide-slate-100">{reminders.data.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><p className={`text-sm ${item.tone === "warning" ? "text-amber-700" : "text-slate-600"}`}>{item.label}</p><Link className="rounded-xl px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2" to={item.href}>{item.action} →</Link></li>)}</ul></Card>;
+  return <Card className="mb-6 p-4 sm:p-5"><h2 className="sr-only">待處理事項</h2><ul className="mt-2 divide-y divide-slate-100">{reminders.data.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><p className={`text-sm ${item.tone === "warning" ? "text-amber-700" : "text-slate-600"}`}>{item.label}</p><Link aria-label={item.action} className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2" to={item.href}><ChevronRight size={20} aria-hidden="true" /></Link></li>)}</ul></Card>;
 }
