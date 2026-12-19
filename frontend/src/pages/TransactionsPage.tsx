@@ -9,7 +9,7 @@ import {
   ChevronRight,
   CircleAlert,
   FileSpreadsheet,
-  Landmark,
+  ReceiptText,
   Link2,
   Plus,
   RefreshCw,
@@ -35,7 +35,8 @@ import TransactionCorrection from "../TransactionCorrection";
 import BatchClassification from "../BatchClassification";
 import { COMMON_CURRENCIES } from "../currencies";
 import { useTransactionScroll } from "../useTransactionScroll";
-import { ExpenseIcon, IncomeIcon } from "../flowIcons";
+import { ExpenseIcon, IncomeIcon, RepayIcon } from "../flowIcons";
+import { CategoryBadge, useCategoryColors, useCategoryIcons } from "../categoryIcons";
 import QuickTransactionForm, { clearQuickDraft, readRememberedTransactionAccount, rememberTransactionAccount } from "../QuickTransactionForm";
 import { invalidateFinanceData } from "../appQueries";
 import { readTransactionFilters, saveTransactionFilters, transactionFilterParams, transactionSourceLabel, type TransactionFilters } from "../transactionFilters";
@@ -128,8 +129,19 @@ function guessImportAccountId(fileName: string, accounts: Account[], selectedAcc
   return ranked[0].id;
 }
 
+/** What a row shows on its left: the category's own icon, so 餐飲 looks like a fork and knife, not an arrow. */
+function TransactionBadge({ transaction, icons, colorOf }: { transaction: Transaction; icons: Map<string, string>; colorOf: (name: string, income?: boolean) => string }) {
+  if (transaction.transaction_kind === "transfer") {
+    return <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600" aria-hidden="true" data-category-icon="transfer"><ArrowRightLeft size={18} /></span>;
+  }
+  const name = transaction.category_name || "未分類";
+  return <CategoryBadge name={name} icon={icons.get(name)} tint={colorOf(name, transaction.base_amount > 0)} />;
+}
+
 export default function TransactionsPage() {
   const client = useQueryClient();
+  const categoryIcons = useCategoryIcons();
+  const categoryColorOf = useCategoryColors();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [filters, setFilters] = useState(() => readTransactionFilters(searchParams));
@@ -584,7 +596,8 @@ export default function TransactionsPage() {
         action={
           <div className="flex gap-2">
             <Button variant="secondary" icon={<Upload size={19} />} label="匯入 CSV" onClick={() => setImportOpen(true)} />
-            <Button icon={<Plus size={20} />} label="新增交易" onClick={openManualDialog} />
+            {/* Phones already have the round + at the bottom right. */}
+            <Button icon={<Plus size={20} />} label="新增交易" className="max-lg:hidden" onClick={openManualDialog} />
           </div>
         }
       />
@@ -616,7 +629,7 @@ export default function TransactionsPage() {
       )}
 
       <Card className="mb-5 p-4">
-        <div className="grid min-w-0 gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <div className="grid min-w-0 grid-flow-row-dense grid-cols-[minmax(0,1fr)_auto] gap-2.5 sm:grid-flow-row sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div className="relative min-w-0">
             <Search className="absolute left-3 top-3.5 text-slate-400" size={16} />
             <Input
@@ -626,12 +639,12 @@ export default function TransactionsPage() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="col-span-2 flex min-w-0 items-center gap-1 sm:col-span-1">
             <Button variant="ghost" aria-label="上一個月" className="shrink-0 px-2" onClick={() => shiftMonth(-1)}><ChevronLeft size={16} /></Button>
             <MonthInput value={month} onChange={(event) => setMonth(event.target.value)} aria-label="查看月份" />
             <Button variant="ghost" aria-label="下一個月" className="shrink-0 px-2" onClick={() => shiftMonth(1)}><ChevronRight size={16} /></Button>
           </div>
-          <Select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
+          <Select className="col-span-2 sm:col-span-1" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
             <option value="">全部帳戶</option>
             {accountFilterOptions.map((account) => (
               <option key={account.id} value={account.id}>
@@ -644,7 +657,7 @@ export default function TransactionsPage() {
             icon={<SlidersHorizontal size={19} />}
             label={`更多篩選${activeAdvancedFilterCount > 0 ? `（${activeAdvancedFilterCount}）` : ""}`}
             badge={activeAdvancedFilterCount || undefined}
-            className="justify-self-end"
+            className="col-start-2 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto"
             onClick={() => setAdvancedFiltersOpen((value) => !value)}
             aria-expanded={advancedFiltersOpen}
           />
@@ -670,29 +683,37 @@ export default function TransactionsPage() {
         )}
       </Card>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-1.5 text-sm text-slate-500" aria-live="polite">
-          {excluded && <ArchiveX size={15} aria-label="已排除 · 不列入統計" />}
+      {/* One short row: how many, then the 待分類 / batch-tag / page buttons beside it (2026-12-19: no lonely rows). */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <p className="mr-auto flex items-center gap-1.5 text-sm text-slate-500" aria-live="polite">
+          {excluded ? <ArchiveX size={15} aria-label="已排除 · 不列入統計" /> : <ReceiptText size={15} aria-hidden="true" />}
           {transactions.isPending ? (
             <span className="sr-only">正在載入交易…</span>
           ) : (
             <><span className="sr-only">共</span><strong className="text-slate-800 tabular-nums">{transactions.data?.total || 0}</strong><span className="sr-only">筆交易</span></>
           )}
         </p>
-        <div className="flex flex-wrap gap-2">
-          {unclassifiedCount > 0 && (
-            <Button
-              variant={onlyUnclassified ? "secondary" : "ghost"}
-              icon={<CircleAlert size={19} className="text-amber-600" />}
-              label={onlyUnclassified ? "顯示全部交易" : `只看未分類（${unclassifiedCount}）`}
-              badge={unclassifiedCount}
-              aria-pressed={onlyUnclassified}
-              onClick={() => setOnlyUnclassified((current) => !current)}
-            />
-          )}
-        </div>
+        {unclassifiedCount > 0 && (
+          <Button
+            variant={onlyUnclassified ? "secondary" : "ghost"}
+            icon={<CircleAlert size={19} className="text-amber-600" />}
+            label={onlyUnclassified ? "顯示全部交易" : `只看未分類（${unclassifiedCount}）`}
+            badge={unclassifiedCount}
+            aria-pressed={onlyUnclassified}
+            onClick={() => setOnlyUnclassified((current) => !current)}
+          />
+        )}
+        {!excluded && <div className={`${batchMode ? "order-last w-full" : ""} [&>section]:mb-0`}>
+            <BatchClassification rows={filteredTransactions} categories={categories.data || []} selected={selectedIds} onSelect={setSelectedIds} active={batchMode} onToggle={() => { setBatchMode(!batchMode); setSelectedIds([]); }} onSaved={() => { if (onlyUnclassified) { setOnlyUnclassified(false); setClassificationMessage("批次分類完成，已返回交易清單。"); } }} />
+        </div>}
+        {(transactions.data?.total || 0) > 50 && (
+          <nav aria-label="交易分頁" className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" className="px-2" aria-label="上一頁" disabled={transactions.isFetching || (transactions.data?.page || 1) <= 1} onClick={() => updateFilter("page", (transactions.data?.page || 1) - 1)}><ChevronLeft size={16} /></Button>
+            <span className="whitespace-nowrap text-xs tabular-nums text-slate-500">第 {transactions.data?.page || 1} / {Math.ceil((transactions.data?.total || 0) / 50)} 頁</span>
+            <Button variant="ghost" className="px-2" aria-label="下一頁" disabled={transactions.isFetching || (transactions.data?.page || 1) * 50 >= (transactions.data?.total || 0)} onClick={() => updateFilter("page", (transactions.data?.page || 1) + 1)}><ChevronRight size={16} /></Button>
+          </nav>
+        )}
       </div>
-
       {(classificationMessage || reclassifyTransactions.isError) && (
         <div className={`mb-5 rounded-xl px-4 py-3 text-sm ${
           reclassifyTransactions.isError
@@ -705,18 +726,6 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      {(!excluded || (transactions.data?.total || 0) > 50) && <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        {!excluded && <div className={`${batchMode ? "w-full" : "min-w-0 flex-1"} [&>section]:mb-0`}>
-          <BatchClassification rows={filteredTransactions} categories={categories.data || []} selected={selectedIds} onSelect={setSelectedIds} active={batchMode} onToggle={() => { setBatchMode(!batchMode); setSelectedIds([]); }} onSaved={() => { if (onlyUnclassified) { setOnlyUnclassified(false); setClassificationMessage("批次分類完成，已返回交易清單。"); } }} />
-        </div>}
-        {(transactions.data?.total || 0) > 50 && (
-          <nav aria-label="交易分頁" className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" className="px-2" aria-label="上一頁" disabled={transactions.isFetching || (transactions.data?.page || 1) <= 1} onClick={() => updateFilter("page", (transactions.data?.page || 1) - 1)}><ChevronLeft size={16} /></Button>
-            <span className="whitespace-nowrap text-xs tabular-nums text-slate-500">第 {transactions.data?.page || 1} / {Math.ceil((transactions.data?.total || 0) / 50)} 頁</span>
-            <Button variant="ghost" className="px-2" aria-label="下一頁" disabled={transactions.isFetching || (transactions.data?.page || 1) * 50 >= (transactions.data?.total || 0)} onClick={() => updateFilter("page", (transactions.data?.page || 1) + 1)}><ChevronRight size={16} /></Button>
-          </nav>
-        )}
-      </div>}
       <Card className="overflow-hidden" aria-busy={transactions.isFetching}>
         {transactions.isError && transactions.data && <p role="alert" className="flex items-center gap-2 p-4 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">更新失敗，保留上次載入的交易。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => transactions.refetch()} /></p>}
         {transactions.isError && !transactions.data ? (
@@ -769,31 +778,20 @@ export default function TransactionsPage() {
           <>
           <div className="divide-y divide-slate-100 md:hidden">
             {filteredTransactions.map((transaction) => (
-              <details key={transaction.id} className="group px-4 py-4">
+              <details key={transaction.id} className="group px-4 py-3">
                 <summary className="cursor-pointer list-none">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`grid size-11 shrink-0 place-items-center rounded-full ${
-                        transaction.base_amount >= 0
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-ink"
-                      }`}
-                    >
-                      {transaction.base_amount >= 0 ? <IncomeIcon size={18} /> : <ExpenseIcon size={18} />}
-                    </div>
+                  <div className="flex items-center gap-3">
+                    <TransactionBadge transaction={transaction} icons={categoryIcons} colorOf={categoryColorOf} />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-800">{transaction.description}</p>
-                          <p className="mt-0.5 truncate text-xs text-slate-400">{transaction.account_name}</p>
-                        </div>
-                        <p className={`shrink-0 font-bold ${transaction.base_amount >= 0 ? "text-emerald-700" : "text-slate-800"}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <p className="min-w-0 truncate font-semibold text-slate-800">{transaction.description}</p>
+                        <p className={`shrink-0 font-bold tabular-nums ${transaction.base_amount >= 0 ? "text-emerald-700" : "text-slate-800"}`}>
                           {money(transaction.base_amount)}
                         </p>
                       </div>
-                      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-slate-500">
-                        <span className="tabular-nums">{transaction.transaction_date.slice(5).replace("-", "/")}<span className="sr-only"> · {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}</span></span>
-                        <ChevronDown size={16} aria-label="查看細項" className="transition group-open:rotate-180" />
+                      <div className="mt-0.5 flex items-center justify-between gap-3 text-xs text-slate-400">
+                        <span className="min-w-0 truncate"><span className="sr-only">{transaction.category_name || "未分類"} · </span>{transaction.account_name} · <span className="tabular-nums">{transaction.transaction_date.slice(5).replace("-", "/")}</span><span className="sr-only"> · {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}</span></span>
+                        <ChevronDown size={16} aria-label="查看細項" className="shrink-0 transition group-open:rotate-180" />
                       </div>
                     </div>
                   </div>
@@ -855,6 +853,7 @@ export default function TransactionsPage() {
                     {batchMode && !excluded && <td className="px-3">{transaction.can_correct && <input type="checkbox" aria-label={`選取 ${transaction.description}`} checked={selectedIds.includes(transaction.id)} onChange={() => toggleSelected(transaction.id)} />}</td>}
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
+                        <TransactionBadge transaction={transaction} icons={categoryIcons} colorOf={categoryColorOf} />
                         <div className="min-w-0">
                           <p title={transaction.description} className="truncate text-sm font-semibold text-slate-800">{transaction.description}</p>
                           <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-slate-500">
@@ -953,7 +952,7 @@ export default function TransactionsPage() {
                   <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
                     <div className="flex items-start gap-3">
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600">
-                        <Landmark size={20} />
+                        <RepayIcon size={20} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="sr-only">目前沒有可選的貸款帳戶。先建立貸款帳戶，才能分開記錄本金與利息。</p>
@@ -1342,18 +1341,19 @@ function MappingSelect({
   );
 }
 
+// Each type keeps its own colour, so it can be told apart without reading: red −, green +, blue ⇄, amber 🤲.
 const KIND_CHOICES = [
-  { kind: "expense", label: "支出", Icon: ExpenseIcon },
-  { kind: "income", label: "收入", Icon: IncomeIcon },
-  { kind: "transfer", label: "轉帳", Icon: ArrowRightLeft },
-  { kind: "loan_payment", label: "還款", Icon: Landmark },
+  { kind: "expense", label: "支出", Icon: ExpenseIcon, tone: "text-red-600" },
+  { kind: "income", label: "收入", Icon: IncomeIcon, tone: "text-emerald-600" },
+  { kind: "transfer", label: "轉帳", Icon: ArrowRightLeft, tone: "text-blue-600" },
+  { kind: "loan_payment", label: "還款", Icon: RepayIcon, tone: "text-amber-600" },
 ] as const;
 
 /** 支出 / 收入 / 轉帳 / 還款 as four icons; the words are only the accessible names. */
 function KindChoices({ active, disabled, onChoose }: { active: ManualScenario | null; disabled: boolean; onChoose: (kind: ManualScenario) => void }) {
-  return <>{KIND_CHOICES.map(({ kind, label, Icon }) => (
-    <Button key={kind} variant="ghost" icon={<Icon size={22} />} label={label} aria-pressed={active === kind} disabled={disabled}
-      className={`h-12 w-full rounded-xl ${active === kind ? "bg-white text-accent shadow-sm" : "text-slate-500"}`}
+  return <>{KIND_CHOICES.map(({ kind, label, Icon, tone }) => (
+    <Button key={kind} variant="ghost" icon={<Icon size={22} strokeWidth={2.5} />} label={label} aria-pressed={active === kind} disabled={disabled}
+      className={`h-12 w-full rounded-xl ${tone} ${active === kind ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 hover:opacity-70"}`}
       onClick={() => onChoose(kind)} />
   ))}</>;
 }

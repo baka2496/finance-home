@@ -71,6 +71,14 @@ body {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/* Page buttons sit in the top bar; keep them a little smaller than in-page buttons. */
+@media (max-width: 1023px) {
+  .page-actions [data-icon-button="true"] {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}
+
 input[type="date"],
 input[type="month"],
 input[type="datetime-local"],

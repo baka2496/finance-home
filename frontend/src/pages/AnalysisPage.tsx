@@ -39,6 +39,7 @@ import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
 import { Amount, Badge, Button, Card, Dialog, EmptyState, Field, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
 import { useChartTheme } from "../chartTheme";
+import { useCategoryColors } from "../categoryIcons";
 
 const recurringPresets = ["房貸", "車貸", "信貸", "學貸", "房租", "保險", "健身房月費", "手機費", "網路費", "訂閱服務"];
 const recurringOwnerOptions = [
@@ -107,6 +108,8 @@ function indicatorState(key: string, value: number | null) {
 
 export default function AnalysisPage() {
   const chartTheme = useChartTheme();
+  // Same colour per category as the transaction list and the record form.
+  const categoryColorOf = useCategoryColors();
   const client = useQueryClient();
   const [ownerFilter] = useOwnerFilter();
   const [selectedMonth, setSelectedMonth] = useState(taipeiMonthInputValue);
@@ -272,8 +275,8 @@ export default function AnalysisPage() {
         <div className="space-y-6" aria-label="正在載入財務分析" aria-busy="true">
           <Card className="p-6">
             <div className="flex items-center justify-between"><Skeleton className="h-5 w-28" /><Skeleton className="h-7 w-24 rounded-full" /></div>
-            <div className="mt-5 grid gap-6 md:grid-cols-3">
-              {[1, 2, 3].map((item) => <Skeleton key={item} className="h-48 rounded-2xl" />)}
+            <div className="mt-4 grid gap-2.5 md:grid-cols-3 md:gap-6">
+              {[1, 2, 3].map((item) => <Skeleton key={item} className="h-16 rounded-2xl md:h-48" />)}
             </div>
           </Card>
           <Card className="p-6">
@@ -289,21 +292,23 @@ export default function AnalysisPage() {
               <Badge tone={validIndicatorCount === 3 ? "green" : "amber"}>{validIndicatorCount}/3<span className="sr-only"> 指標有資料</span></Badge>
             </div>
 
-            <div className="mt-5 grid gap-6 md:grid-cols-3">
+            <div className="mt-4 grid gap-2.5 md:grid-cols-3 md:gap-6">
               {compactIndicators.map((item) => {
                 const value = item.component?.value ?? null;
                 const isMissing = value === null;
                 const needsAttention = !isMissing && item.state.label === "需留意";
                 return (
-                  <div key={item.key} className="rounded-2xl bg-slate-50 p-5">
+                  <div key={item.key} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 md:block md:p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.state.iconClass}`}>
                         {isMissing ? <CircleHelp size={18} /> : needsAttention ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
                       </div>
                       <span className="sr-only">{item.state.label}</span>
                     </div>
-                    <p className="mt-4 text-xs text-slate-500">{item.label}</p>
-                    <p className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink">{componentValue(item.key, value)}</p>
+                    <div className="min-w-0 flex-1 md:mt-4">
+                      <p className="text-xs text-slate-500">{item.label}</p>
+                      <p className="font-display text-2xl font-semibold tracking-tight text-ink md:mt-1 md:text-3xl">{componentValue(item.key, value)}</p>
+                    </div>
                     {(needsAttention || isMissing) && (
                       <p className="sr-only">{item.state.message}</p>
                     )}
@@ -314,16 +319,16 @@ export default function AnalysisPage() {
           </Card>
 
           <Card className="mt-6 p-5 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 sm:justify-between">
+              <div className="flex shrink-0 items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><PieChartIcon size={18} /></div>
                 <div className="sr-only">
                   <h2>本月消費分布</h2>
                   <p>{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
                 </div>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <label className="block">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:items-end">
+                <label className="block min-w-0 flex-1 sm:flex-none">
                   <span className="sr-only">查看月份</span>
                   <MonthInput
                     className="w-full sm:w-44"
@@ -331,7 +336,8 @@ export default function AnalysisPage() {
                     onChange={(event) => setSelectedMonth(event.target.value || taipeiMonthInputValue())}
                   />
                 </label>
-                <div className="rounded-xl bg-slate-50 px-4 py-2.5 sm:min-w-32 sm:text-right">
+                {/* On phones the donut's centre already shows this total. */}
+                <div className="hidden rounded-xl bg-slate-50 px-4 py-2.5 sm:block sm:min-w-32 sm:text-right">
                   <p className="sr-only">當月總支出</p>
                   {spending.isPending
                     ? <Skeleton className="mt-1 h-6 w-24 sm:ml-auto" />
@@ -352,9 +358,9 @@ export default function AnalysisPage() {
                 <div className="space-y-4">{[1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-9" />)}</div>
               </div>
             ) : categoryExpenses.length ? (
-              <div className="mt-6 grid gap-7 lg:grid-cols-[320px_1fr] lg:items-center">
+              <div className="mt-4 grid gap-3 lg:mt-6 lg:grid-cols-[320px_1fr] lg:items-center lg:gap-7">
                 <div className="mx-auto w-full max-w-[320px] [&_*]:outline-none">
-                  <div className="relative h-[250px]">
+                  <div className="relative h-[224px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart accessibilityLayer={false}>
                         <Pie
@@ -371,7 +377,7 @@ export default function AnalysisPage() {
                           stroke="transparent"
                         >
                           {categoryExpenses.map((item, index) => (
-                            <Cell key={item.name} fill={chartTheme.categorical[index % chartTheme.categorical.length]} />
+                            <Cell key={item.name} fill={categoryColorOf(item.name)} />
                           ))}
                         </Pie>
                         {spendingTooltipHost && (
@@ -391,7 +397,8 @@ export default function AnalysisPage() {
                       <p className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-800"><Amount value={money(totalExpense)} /></p>
                     </div>
                   </div>
-                  <div ref={setSpendingTooltipHost} className="relative mt-2 min-h-16" />
+                  {/* Room for the tap-to-see tooltip, kept small so the list follows the donut closely. */}
+                  <div ref={setSpendingTooltipHost} className="relative min-h-10" />
                 </div>
 
                 <div className="space-y-4">
@@ -401,7 +408,7 @@ export default function AnalysisPage() {
                       <div key={item.name}>
                         <div className="mb-2 flex items-center gap-3">
                           <span className="w-5 text-xs font-semibold text-slate-400">{index + 1}</span>
-                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: chartTheme.categorical[index % chartTheme.categorical.length] }} />
+                          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColorOf(item.name) }} />
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{item.name}</span>
                           <span className="text-sm font-bold text-slate-800">{money(item.value)}</span>
                           <span className="w-14 text-right text-xs font-semibold text-slate-400">{number(percentage, 1)}%</span>
@@ -409,7 +416,7 @@ export default function AnalysisPage() {
                         <div className="ml-8 h-2 overflow-hidden rounded-full bg-slate-100">
                           <div
                             className="h-full rounded-full transition-[width]"
-                            style={{ width: `${Math.min(100, percentage)}%`, backgroundColor: chartTheme.categorical[index % chartTheme.categorical.length] }}
+                            style={{ width: `${Math.min(100, percentage)}%`, backgroundColor: categoryColorOf(item.name) }}
                           />
                         </div>
                       </div>
@@ -427,21 +434,16 @@ export default function AnalysisPage() {
           </Card>
 
           <Card className="mt-6 p-5 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
-                <h2 className="sr-only">每月固定花費</h2>
+            {/* One row: icon, monthly total, then the two buttons (2026-12-19: no loose button row). */}
+            <div className="flex items-center gap-2.5">
+              <div className="shrink-0 rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
+              <h2 className="sr-only">每月固定花費</h2>
+              <div className="min-w-0 flex-1">
+                <p className="sr-only">預估每月固定支出</p>
+                <p className="truncate font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(spending.data.estimated_recurring_total || 0)} /> : "—"}</p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="flex gap-2">
-                  <Button variant="secondary" icon={<EyeOff size={19} />} label={`已忽略／停用${ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}`} badge={ignoredRecurring.data?.length || undefined} onClick={() => setIgnoredRecurringOpen(true)} />
-                  <Button variant="secondary" icon={<Plus size={20} />} label="自訂固定花費" onClick={openNewRecurring} />
-                </div>
-                <div className="rounded-xl bg-slate-50 px-4 py-3 sm:text-right">
-                  <p className="sr-only">預估每月固定支出</p>
-                  <p className="mt-0.5 font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(spending.data.estimated_recurring_total || 0)} /> : "—"}</p>
-                </div>
-              </div>
+              <Button variant="secondary" icon={<EyeOff size={19} />} label={`已忽略／停用${ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}`} badge={ignoredRecurring.data?.length || undefined} onClick={() => setIgnoredRecurringOpen(true)} />
+              <Button variant="secondary" icon={<Plus size={20} />} label="自訂固定花費" onClick={openNewRecurring} />
             </div>
 
             {spending.isError && !spending.data ? (
@@ -548,12 +550,8 @@ export default function AnalysisPage() {
                 ))}
               </div>
             ) : (
-              <EmptyState
-                icon={<Repeat2 size={24} />}
-                title="還沒有辨識到固定花費"
-                description="可以自行建立房貸、車貸、信貸、月費與訂閱；交易重複出現後也會自動辨識。"
-                action={<Button icon={<Plus size={22} />} label="建立第一筆固定花費" className="size-14" onClick={openNewRecurring} />}
-              />
+              // Nothing yet: the row above already shows TWD 0 and its own + (no second big icon and + here).
+              <p className="sr-only">還沒有辨識到固定花費。可以自行建立房貸、車貸、信貸、月費與訂閱；交易重複出現後也會自動辨識。</p>
             )}
             <p className="sr-only">固定花費僅供每月預估，不會直接扣款。確認後會持續保留；實際消費匯入時標示「當月已發生」。停用或忽略不會刪除交易。</p>
           </Card>

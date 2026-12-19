@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { api } from "./api";
-import { CATEGORY_ICON_GROUPS, CategoryBadge, categoryTint } from "./categoryIcons";
+import { CATEGORY_ICON_GROUPS, CategoryBadge, categoryColors } from "./categoryIcons";
 import { useChartTheme } from "./chartTheme";
 import type { Category } from "./types";
 import { Card, Dialog, cn } from "./ui";
@@ -10,7 +10,7 @@ import { Card, Dialog, cn } from "./ui";
 /** Lets the user pick the icon shown for each category (dashboard tiles, spending highlights). */
 export default function CategoryIconSettings({ categories }: { categories: Category[] }) {
   const client = useQueryClient();
-  const palette = useChartTheme().categorical;
+  const palette = useChartTheme().categoryTiles;
   const [target, setTarget] = useState<Category | null>(null);
   const save = useMutation({
     mutationFn: ({ id, icon }: { id: number; icon: string }) =>
@@ -20,7 +20,8 @@ export default function CategoryIconSettings({ categories }: { categories: Categ
       setTarget(null);
     },
   });
-  const tintFor = (category: Category) => (category.kind === "income" ? "#059669" : categoryTint(category.name, palette));
+  const colorOf = categoryColors(categories, palette);
+  const tintFor = (category: Category) => colorOf(category.name, category.kind === "income");
 
   return (
     <Card className="settings-detail-card mt-6 overflow-hidden">

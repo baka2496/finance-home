@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
   BarChart3,
+  ChartBar,
   Landmark,
   PiggyBank,
   PieChart as PieIcon,
@@ -32,7 +33,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
-import { CategoryBadge, categoryTint, useCategoryIcons } from "../categoryIcons";
+import { CategoryBadge, useCategoryColors, useCategoryIcons } from "../categoryIcons";
 import { ExpenseIcon, IncomeIcon } from "../flowIcons";
 import AttentionReminders from "../AttentionReminders";
 import { useOwnerFilter } from "../ownerFilter";
@@ -57,8 +58,8 @@ const todayLabel = () =>
   new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "long", day: "numeric", weekday: "long" }).format(new Date());
 
 function RecentTransactions({ owner }: { owner: string }) {
-  const chartTheme = useChartTheme();
   const icons = useCategoryIcons();
+  const colorOf = useCategoryColors();
   const recent = useQuery({
     queryKey: ["transactions", "recent", owner],
     queryFn: () => api<Transaction[]>(`/transactions?owner=${owner}&limit=12`),
@@ -81,13 +82,13 @@ function RecentTransactions({ owner }: { owner: string }) {
         <ul className="divide-y divide-slate-100">
           {items.map((item) => {
             const income = item.base_amount > 0;
-            const tint = categoryTint(item.category_name || "未分類", chartTheme.categorical);
+            const tint = colorOf(item.category_name || "未分類", income);
             return (
               <li key={item.id} className="flex items-center gap-3 py-3">
                 <CategoryBadge
                   name={item.category_name || "未分類"}
                   icon={icons.get(item.category_name || "未分類")}
-                  tint={income ? "#059669" : tint}
+                  tint={tint}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium text-ink">{item.description}</p>
@@ -110,6 +111,7 @@ export default function DashboardPage() {
   const chartTheme = useChartTheme();
   const chartColors = chartTheme.categorical;
   const icons = useCategoryIcons();
+  const colorOf = useCategoryColors();
   const dashboard = useQuery({
     queryKey: ["dashboard", ownerFilter],
     queryFn: () => api<Dashboard>(`/dashboard?owner=${ownerFilter}`),
@@ -296,12 +298,12 @@ export default function DashboardPage() {
             </Card>
 
             <Card className="p-5 sm:p-6">
-              <h2 className="text-slate-400"><ExpenseIcon size={20} aria-hidden="true" /><span className="sr-only">本月支出重點</span></h2>
+              <h2 className="text-slate-400"><ChartBar size={20} aria-hidden="true" /><span className="sr-only">本月支出重點</span></h2>
               {data.category_expenses.length ? (
                 <div className="mt-5 space-y-4">
                   {data.category_expenses.slice(0, 5).map((item) => {
                     const percentage = data.month_expense ? (item.value / data.month_expense) * 100 : 0;
-                    const tint = categoryTint(item.name, chartColors);
+                    const tint = colorOf(item.name);
                     return (
                       <div key={item.name} className="flex items-center gap-3">
                         <CategoryBadge name={item.name} icon={icons.get(item.name)} tint={tint} size="sm" />
@@ -319,7 +321,7 @@ export default function DashboardPage() {
                   })}
                 </div>
               ) : (
-                <EmptyState icon={<ExpenseIcon size={22} />} title="本月還沒有支出" description="手動新增或匯入交易後，這裡會整理主要支出。" />
+                <EmptyState icon={<ReceiptText size={22} />} title="本月還沒有支出" description="手動新增或匯入交易後，這裡會整理主要支出。" />
               )}
             </Card>
           </div>
