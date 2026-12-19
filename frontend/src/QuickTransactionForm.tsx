@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
-import { CircleAlert, Eraser, Plus, Sparkles, WalletCards } from "lucide-react";
+import { Check, CircleAlert, Eraser, Plus, WalletCards } from "lucide-react";
 import type { Account, Category } from "./types";
 import { currencyOptions } from "./currencies";
 import { taipeiDateInputValue } from "./date";
-import { CategoryBadge } from "./categoryIcons";
+import { CategoryBadge, categoryColors } from "./categoryIcons";
+import { useChartTheme } from "./chartTheme";
 import { Button, DateInput, FormOptions, Input, Select } from "./ui";
 
 const recentKey = (owner: string, kind: string) => `finance.recent-transaction-account.v2.${owner}.${kind}`;
@@ -50,6 +51,7 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
   });
   const account = accounts.find((item) => String(item.id) === accountId);
   const [currency, setCurrency] = useState(draft.currency || account?.currency || "TWD");
+  const theme = useChartTheme(); // before the early return below: hooks must run on every render
   useEffect(() => {
     try { sessionStorage.setItem(draftKey(owner, kind), JSON.stringify({ ...draft, accountId, currency })); } catch { /* unavailable */ }
   }, [draft, accountId, currency, owner, kind]);
@@ -61,7 +63,7 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
   const chosenCategory = kindCategories.find((category) => String(category.id) === String(draft.category_id));
   const amountLabel = kind === "expense" ? "花費金額" : "收到金額";
   const accountLabel = kind === "expense" ? "付款帳戶" : "入帳帳戶";
-  const tint = kind === "expense" ? "#5b6cf0" : "#059669";
+  const colorOf = categoryColors(categories, theme.categoryTiles, theme.income);
 
   function saveWithCategory(categoryId: string) {
     flushSync(() => setDraft((current: typeof draft) => ({ ...current, category_id: categoryId })));
@@ -73,7 +75,8 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
     <input type="hidden" name="category_id" value={draft.category_id} />
     <input type="hidden" name="description" value={quickDescription(draft.description, chosenCategory?.name, kind)} />
     <div className="flex items-center gap-2 rounded-3xl bg-slate-50 px-4 py-3">
-      <span aria-hidden="true" className="font-display text-3xl font-semibold" style={{ color: tint }}>{kind === "expense" ? "−" : "+"}</span>
+      {/* Same colours as the type buttons (red out, green in); the classes follow dark mode. */}
+      <span aria-hidden="true" className={`font-display text-3xl font-semibold ${kind === "expense" ? "text-red-600" : "text-emerald-600"}`}>{kind === "expense" ? "−" : "+"}</span>
       <Input name="amount" aria-label={amountLabel} type="number" min="0.01" step="any" inputMode="decimal" placeholder="0" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} required autoFocus className="h-16 border-0 bg-transparent px-1 font-display text-4xl font-semibold tracking-tight shadow-none focus:ring-0" />
       <Select name="currency" aria-label="幣別" value={currency} onChange={(event) => setCurrency(event.target.value)} className="h-10 w-[5.5rem] shrink-0 text-xs">{currencyOptions(currency).map((value) => <option key={value}>{value}</option>)}</Select>
     </div>
@@ -87,12 +90,13 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
     <div role="group" aria-label="分類" className="grid grid-cols-4 gap-3 sm:grid-cols-5">
       <button type="button" aria-label={kind === "expense" ? "儲存支出" : "儲存收入"} data-quick-save="auto" disabled={pending || !accountId} onClick={() => saveWithCategory("")}
         className="grid aspect-square place-items-center rounded-2xl bg-forest text-white shadow-sm transition active:scale-95 disabled:opacity-50">
-        <Sparkles size={24} aria-hidden="true" className={pending ? "animate-pulse" : ""} />
+        {/* ✓ = "just save it" (no category); the universal confirm mark instead of a sparkle. */}
+        <Check size={28} strokeWidth={2.75} aria-hidden="true" className={pending ? "animate-pulse" : ""} />
       </button>
       {kindCategories.map((category) => (
         <button key={category.id} type="button" aria-label={category.name} data-quick-save={category.id} disabled={pending || !accountId} onClick={() => saveWithCategory(String(category.id))}
           className="grid aspect-square place-items-center rounded-2xl bg-white ring-1 ring-slate-200/80 transition hover:ring-slate-300 active:scale-95 disabled:opacity-50">
-          <CategoryBadge name={category.name} icon={category.icon} tint={category.color || tint} />
+          <CategoryBadge name={category.name} icon={category.icon} tint={colorOf(category.name, kind === "income")} />
         </button>
       ))}
     </div>

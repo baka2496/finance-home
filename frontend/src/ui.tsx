@@ -2,6 +2,8 @@ import {
   Children,
   Fragment,
   type ChangeEvent,
+  createContext,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -13,7 +15,7 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
-import { CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eraser, Loader2, X } from "lucide-react";
+import { CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eraser, Loader2, Minus, Plus, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "./date";
@@ -62,6 +64,7 @@ export function Figure({
   tone = "ink",
   icon,
   iconTone = "accent",
+  layout = "stack",
   className,
 }: {
   label: string;
@@ -70,9 +73,23 @@ export function Figure({
   tone?: "ink" | "positive" | "negative";
   icon?: ReactNode;
   iconTone?: keyof typeof figureIconTones;
+  /** "row" puts the icon beside the number: a short tile for one-column phone layouts. */
+  layout?: "stack" | "row";
   className?: string;
 }) {
   const tones = { ink: "text-ink", positive: "text-emerald-700", negative: "text-red-600" };
+  if (layout === "row" && icon) {
+    return (
+      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-soft sm:p-5", className)} data-figure-layout="row">
+        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className="sr-only">{label}</p>
+          <p className={cn("truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
+          {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("card-surface min-w-0 rounded-2xl bg-white p-4 shadow-soft sm:p-5", className)}>
       {icon && <span className={cn("mb-3 grid size-8 place-items-center rounded-[10px]", figureIconTones[iconTone])}>{icon}</span>}
@@ -894,6 +911,30 @@ export function EmptyState({
   );
 }
 
+/**
+ * Where page buttons go: the app's top bar (one slot for phones, one for desktop).
+ * Pages without the app shell (tests, previews) have no slots and keep the buttons in the page.
+ */
+export const PageActionSlotsContext = createContext<{ mobile: HTMLElement | null; desktop: HTMLElement | null } | null>(null);
+
+export function useMediaQuery(query: string) {
+  const read = () => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query).matches : null);
+  const [matches, setMatches] = useState<boolean | null>(read);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener?.("change", update);
+    return () => list.removeEventListener?.("change", update);
+  }, [query]);
+  return matches;
+}
+
+/**
+ * Page title and buttons. The title is for screen readers only; the buttons move up into the
+ * top bar so no page starts with an empty row holding one lonely button (2026-12-19 feedback).
+ */
 export function PageHeader({
   eyebrow,
   title,
@@ -905,12 +946,27 @@ export function PageHeader({
   description?: string;
   action?: ReactNode;
 }) {
+  const slots = useContext(PageActionSlotsContext);
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  const target = slots && desktop !== null ? (desktop ? slots.desktop : slots.mobile) : null;
   return (
-    <header className={action ? "mb-5 flex items-center justify-end gap-2" : "contents"} data-eyebrow={eyebrow || undefined}>
+    <header className="contents" data-eyebrow={eyebrow || undefined}>
       <h1 className="sr-only">{title}</h1>
       {description && <p className="sr-only">{description}</p>}
-      {action}
+      {action && (target
+        ? createPortal(<div className="page-actions flex items-center gap-1.5" data-page-actions="top-bar">{action}</div>, target)
+        : <div className="mb-5 flex items-center justify-end gap-2" data-page-actions="inline">{action}</div>)}
     </header>
+  );
+}
+
+/** An icon with a small + or − in its corner: "add an account", "buy a holding". Keeps + alone for the add-a-transaction button. */
+export function MarkedIcon({ icon, mark }: { icon: ReactNode; mark: "plus" | "minus" }) {
+  return (
+    <span className="relative inline-grid place-items-center" aria-hidden="true">
+      {icon}
+      <span className="absolute -right-2 -top-1.5">{mark === "plus" ? <Plus size={11} strokeWidth={3.25} /> : <Minus size={11} strokeWidth={3.25} />}</span>
+    </span>
   );
 }
 

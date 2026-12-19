@@ -34,7 +34,7 @@ import {
 } from "./api";
 import { invalidateFinanceData, prefetchPrimaryData, prefetchSecondaryData, preloadPageModules } from "./appQueries";
 import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
-import { Button, cn, Input, Select } from "./ui";
+import { Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const AccountsPage = lazy(() => import("./pages/AccountsPage"));
 const TransactionsPage = lazy(() => import("./pages/TransactionsPage"));
@@ -148,14 +148,14 @@ function GlobalOwnerSelect({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function GlobalOwnerBar() {
+function GlobalOwnerBar({ actionsRef }: { actionsRef: (element: HTMLDivElement | null) => void }) {
   const show = useShowGlobalOwnerFilter();
-  if (!show) return null;
 
   return (
-    <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-slate-200/80 bg-canvas/90 px-10 backdrop-blur lg:flex">
-      <GlobalOwnerSelect />
-      <p className="sr-only">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>
+    <div className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-canvas/90 px-10 backdrop-blur lg:flex">
+      {show ? <GlobalOwnerSelect /> : <CurrentPageIcon />}
+      {show && <p className="sr-only">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>}
+      <div ref={actionsRef} className="flex items-center gap-2" data-page-actions-slot="desktop" />
     </div>
   );
 }
@@ -574,6 +574,8 @@ function GlobalQueryProgress() {
 function FinanceApp({ session }: { session: AuthStatus }) {
   const [compact, setCompact] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(null);
+  const [desktopActions, setDesktopActions] = useState<HTMLDivElement | null>(null);
   const [ownerFilter] = useOwnerFilter();
   const queryClient = useQueryClient();
   const lastRevision = useRef<string | undefined>(undefined);
@@ -633,7 +635,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
         onMobileClose={() => setMobileOpen(false)}
       />
       <div className={cn("transition-all duration-300", compact ? "lg:pl-[86px]" : "lg:pl-[250px]")}>
-        <div className="mobile-app-header sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
+        <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2.5 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
           <button
             className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700"
             onClick={() => setMobileOpen(true)}
@@ -641,14 +643,15 @@ function FinanceApp({ session }: { session: AuthStatus }) {
           >
             <Menu size={20} />
           </button>
-          <div className="flex items-center gap-2 font-bold text-forest">
-            <img src="/finance-home-g-icon-192.png" alt="財務居" className="size-8 rounded-xl object-cover" />
-            <CurrentPageIcon />
+          <CurrentPageIcon />
+          <div className="ml-auto flex items-center gap-1.5">
+            <div ref={setMobileActions} className="flex items-center gap-1.5" data-page-actions-slot="mobile" />
+            {showGlobalOwnerFilter && <GlobalOwnerSelect compact />}
           </div>
-          {showGlobalOwnerFilter ? <GlobalOwnerSelect compact /> : <div className="size-10" />}
         </div>
-        <GlobalOwnerBar />
-        <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-7 sm:px-7 lg:px-10 lg:py-9">
+        <GlobalOwnerBar actionsRef={setDesktopActions} />
+        <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 lg:px-10 lg:py-8">
+          <PageActionSlotsContext.Provider value={{ mobile: mobileActions, desktop: desktopActions }}>
           <Suspense
             fallback={
               <div className="space-y-5">
@@ -667,6 +670,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          </PageActionSlotsContext.Provider>
         </main>
       </div>
       <MobileQuickActions />

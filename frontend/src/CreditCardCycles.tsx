@@ -64,6 +64,8 @@ export default function CreditCardCycles({
 }: CreditCardCyclesProps) {
   const visible = cycles.filter((cycle) => accountIds.includes(cycle.card_account_id));
   if (!accountIds.length) return null;
+  // Nothing set up yet: no empty card with two lonely icons (setup lives in Settings).
+  if (!isLoading && !isError && !visible.length) return null;
 
   return (
     <Card className="mt-6 scroll-mt-24 p-4 sm:p-5" id="card-cycles">
@@ -80,9 +82,6 @@ export default function CreditCardCycles({
           <span className="sr-only">帳期暫時無法更新</span>
           {onRetry && <Button variant="secondary" icon={<RotateCcw size={18} />} label="重試" onClick={onRetry} />}
         </div>
-      )}
-      {!isLoading && !isError && !visible.length && (
-        <p className="sr-only">尚未設定信用卡郵件記帳，連接後可在這裡查看帳期。</p>
       )}
       <div className={visible.length ? "mt-4 space-y-3" : "space-y-3"}>
         {visible.map((cycle) => (

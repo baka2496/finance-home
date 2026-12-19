@@ -41,6 +41,7 @@ import {
   Field,
   FormActions,
   Input,
+  MarkedIcon,
   PageHeader,
   Select,
   Skeleton,
@@ -591,8 +592,8 @@ export default function InvestmentsPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<RefreshCw size={19} className={refresh.isPending ? "animate-spin" : ""} />} label="更新行情" onClick={() => refresh.mutate()} disabled={refresh.isPending} />
-            <Button variant="secondary" icon={<Minus size={20} />} label="賣出" onClick={() => openTradeDialog("sell")} disabled={!sellPositions.length} />
-            <Button icon={<Plus size={20} />} label="買入" onClick={() => openTradeDialog("buy")} />
+            <Button variant="secondary" icon={<MarkedIcon icon={<LineChart size={19} />} mark="minus" />} label="賣出" onClick={() => openTradeDialog("sell")} disabled={!sellPositions.length} />
+            <Button icon={<MarkedIcon icon={<LineChart size={19} />} mark="plus" />} label="買入" onClick={() => openTradeDialog("buy")} />
           </div>
         }
       />
@@ -640,17 +641,19 @@ export default function InvestmentsPage() {
         </div>
       ) : (
         <>
-      <FigureRow label="投資摘要" className="sm:grid-cols-3">
+      <FigureRow label="投資摘要" className="gap-2.5 sm:grid-cols-3 sm:gap-3">
         <Figure
-          icon={<LineChart size={17} />}
+          layout="row"
+          icon={<LineChart size={18} />}
           iconTone="accent"
           label="現貨與股票市值（折合 TWD）"
           value={money(totalValue)}
           subtext={<><Layers size={12} className="mr-1 inline" aria-hidden="true" />{positions.data?.length || 0}{totals.futures ? <> · <Zap size={12} className="mx-0.5 inline" aria-hidden="true" />{totals.futures}</> : null}<span className="sr-only"> 項持倉</span></>}
         />
-        <Figure icon={<Wallet size={17} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} />
+        <Figure layout="row" icon={<Coins size={18} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} />
         <Figure
-          icon={totalProfit >= 0 ? <TrendingUp size={17} /> : <TrendingDown size={17} />}
+          layout="row"
+          icon={totalProfit >= 0 ? <TrendingUp size={18} /> : <TrendingDown size={18} />}
           iconTone={totalProfit >= 0 ? "green" : "red"}
           label="未實現損益（折合 TWD）"
           value={money(totalProfit)}

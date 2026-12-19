@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useChartTheme } from "./chartTheme";
 import {
   Baby, Banknote, Beer, Bike, BookOpen, Briefcase, Bus, Car, Cat, Circle, Coffee, Coins, CreditCard, CupSoda,
   Dumbbell, Droplet, Film, Flame, Fuel, Gamepad2, Gift, GraduationCap, HandCoins, Hammer, Heart, HeartPulse,
@@ -33,6 +35,30 @@ export function categoryTint(name: string, palette: string[]) {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return palette[hash % palette.length];
+}
+
+export const INCOME_TINT = "#1a7f4b"; // tailwind.config.js emerald-600, the colour of income amounts
+
+/**
+ * The one colour rule for a category, used by the record form, the transaction list, the overview,
+ * the analysis donut and Settings alike (2026-12-19: 餐飲 was orange in one place and green in
+ * another, and 交通 and 居住 shared a colour). Income is green; spending categories take the
+ * theme's twelve tile colours in category order, so the first twelve never repeat.
+ */
+export function categoryColors(categories: Pick<Category, "id" | "name" | "kind">[], palette: string[], incomeTint = INCOME_TINT) {
+  const byName = new Map<string, string>();
+  [...categories]
+    .filter((category) => category.kind !== "income")
+    .sort((a, b) => a.id - b.id)
+    .forEach((category, index) => byName.set(category.name, palette[index % palette.length]));
+  return (name: string, income = false) => (income ? incomeTint : byName.get(name) ?? categoryTint(name, palette));
+}
+
+/** categoryColors for pages: reads the shared categories query and the light/dark palette. */
+export function useCategoryColors() {
+  const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
+  const theme = useChartTheme();
+  return useMemo(() => categoryColors(categories.data || [], theme.categoryTiles, theme.income), [categories.data, theme]);
 }
 
 /** Category name → icon slug, from the shared categories query. */

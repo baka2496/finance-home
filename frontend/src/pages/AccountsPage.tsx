@@ -51,6 +51,7 @@ import {
   FormActions,
   FormStep,
   Input,
+  MarkedIcon,
   PageHeader,
   Select,
   money,
@@ -477,7 +478,7 @@ export default function AccountsPage() {
         title="帳戶與餘額"
         action={
           <div className="flex flex-wrap gap-2">
-            <Button icon={<Plus size={20} />} label="新增帳戶" onClick={openCreateDialog} />
+            <Button icon={<MarkedIcon icon={<Wallet size={19} />} mark="plus" />} label="新增帳戶" onClick={openCreateDialog} />
           </div>
         }
       />
@@ -975,18 +976,27 @@ function AccountGroup({
                   </div>
                   <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
                     <Badge>{account.owner_label}</Badge>
-                    {(!isCreditCard || account.currency !== "TWD") && (
+                    {/* TWD is already written in front of the amount; only a foreign currency needs a tag. */}
+                    {account.currency !== "TWD" && (
                       <Badge tone={account.nature === "asset" ? "slate" : "red"}>{account.currency}</Badge>
                     )}
                   </div>
                 </div>
-                <div className="mt-7">
-                  <p className="sr-only">
-                    {account.nature === "asset" ? "帳戶總價值" : isCreditCard ? "目前欠款" : "目前負債"}
-                  </p>
-                  <p className={`mt-1 font-display text-2xl font-semibold tracking-tight ${account.nature === "liability" ? "text-red-600" : "text-ink"}`}>
-                    <Amount value={money(Math.abs(account.total_twd))} />
-                  </p>
+                <div className="mt-4 flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="sr-only">
+                      {account.nature === "asset" ? "帳戶總價值" : isCreditCard ? "目前欠款" : "目前負債"}
+                    </p>
+                    <p className={`font-display text-2xl font-semibold tracking-tight ${account.nature === "liability" ? "text-red-600" : "text-ink"}`}>
+                      <Amount value={money(Math.abs(account.total_twd))} />
+                    </p>
+                  </div>
+                  <div className="mb-1 flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
+                    {!account.balance_date && <Badge tone="amber"><AlertTriangle size={13} aria-label="尚未更新" /></Badge>}
+                    {snapshotIsStale && <Badge tone="amber"><AlertTriangle size={13} aria-hidden="true" />{staleDays}<span className="sr-only"> 天未更新</span></Badge>}
+                    {account.is_liquid && <span className="sr-only">流動資產</span>}
+                    <span className="flex items-center gap-1 tabular-nums"><Clock size={13} aria-hidden="true" /><span className="sr-only">{isCreditCard ? "資料更新" : "餘額更新"} </span>{account.balance_date ? account.balance_date.slice(5).replace("-", "/") : "—"}</span>
+                  </div>
                 </div>
                 {isCreditCard && cardCyclesLoading && (
                   <div className="mt-4 grid grid-cols-2 gap-2" role="status" aria-label="正在載入信用卡帳單">
@@ -1032,14 +1042,6 @@ function AccountGroup({
                     </div>
                   </div>
                 )}
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                  <span className="flex items-center gap-1 tabular-nums"><Clock size={13} aria-hidden="true" /><span className="sr-only">{isCreditCard ? "資料更新" : "餘額更新"} </span>{account.balance_date ? account.balance_date.slice(5).replace("-", "/") : "—"}</span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!account.balance_date && <Badge tone="amber"><AlertTriangle size={13} aria-label="尚未更新" /></Badge>}
-                    {snapshotIsStale && <Badge tone="amber"><AlertTriangle size={13} aria-hidden="true" />{staleDays}<span className="sr-only"> 天未更新</span></Badge>}
-                    {account.is_liquid && <Badge tone="blue"><Droplet size={13} aria-label="流動資產" /></Badge>}
-                  </div>
-                </div>
               </div>
               <div className="flex border-t border-slate-100 bg-slate-50/60 p-2">
                 {hasCardSync ? (
