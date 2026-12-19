@@ -10,7 +10,7 @@ import { Card, Dialog, cn } from "./ui";
 /** Lets the user pick the icon shown for each category (dashboard tiles, spending highlights). */
 export default function CategoryIconSettings({ categories }: { categories: Category[] }) {
   const client = useQueryClient();
-  const palette = useChartTheme().categoryTiles;
+  const theme = useChartTheme();
   const [target, setTarget] = useState<Category | null>(null);
   const save = useMutation({
     mutationFn: ({ id, icon }: { id: number; icon: string }) =>
@@ -20,7 +20,7 @@ export default function CategoryIconSettings({ categories }: { categories: Categ
       setTarget(null);
     },
   });
-  const colorOf = categoryColors(categories, palette);
+  const colorOf = categoryColors(categories, theme.categoryTiles, theme.income);
   const tintFor = (category: Category) => colorOf(category.name, category.kind === "income");
 
   return (

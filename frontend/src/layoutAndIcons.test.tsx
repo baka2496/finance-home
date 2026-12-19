@@ -8,10 +8,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ReactNode, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import QuickTransactionForm from "./QuickTransactionForm";
-import { categoryColors } from "./categoryIcons";
+import { INCOME_TINT, categoryColors } from "./categoryIcons";
 import { chartThemeFor } from "./chartTheme";
 import { ExpenseIcon, IncomeIcon } from "./flowIcons";
 import { Button, PageActionSlotsContext, PageHeader } from "./ui";
@@ -133,7 +134,8 @@ describe("icons can be understood without words", () => {
     const names = ["餐飲", "交通", "居住", "網路", "醫療", "教育", "購物", "娛樂", "訂閱", "保險", "金融", "稅"];
     const colorOf = categoryColors(names.map((name, index) => ({ id: index + 1, name, kind: "expense" })), chartThemeFor("light").categoryTiles);
     expect(new Set(names.map((name) => colorOf(name))).size).toBe(12);
-    expect(colorOf("薪資", true)).toBe("#059669");
+    expect(colorOf("薪資", true)).toBe("#1a7f4b");
+    expect(categoryColors([], chartThemeFor("dark").categoryTiles, chartThemeFor("dark").income)("薪資", true)).toBe("#9fd3a8");
     // spending tiles stay away from green, which means money coming in
     for (const mode of ["light", "dark"] as const) {
       for (const hex of chartThemeFor(mode).categoryTiles) {
@@ -141,6 +143,71 @@ describe("icons can be understood without words", () => {
         expect(g > r + 20 && g > b + 20, `${mode} ${hex} looks green`).toBe(false);
       }
     }
+  });
+
+  it("category colours stay easy to tell apart and readable in light and dark mode", () => {
+    // 2026-12-19: in dark mode 居住 and 訂閱 were both salmon, and 餐飲 changed from indigo to gold.
+    const light = chartThemeFor("light").categoryTiles;
+    const dark = chartThemeFor("dark").categoryTiles;
+    expect(dark).toHaveLength(light.length);
+    for (const [mode, palette, card] of [["light", light, "#ffffff"], ["dark", dark, "#1c1b19"]] as const) {
+      palette.forEach((a, i) => palette.slice(i + 1).forEach((b) => {
+        expect(okDistance(a, b), `${mode}: ${a} and ${b} look alike`).toBeGreaterThanOrEqual(0.075);
+      }));
+      for (const hex of palette) {
+        // the icon on its own pale tile (the tile is the colour at 16% over the card)
+        expect(contrast(hex, mix(hex, card, 0.16)), `${mode}: ${hex} icon too faint`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    // the same category keeps its colour family when the theme switches
+    light.forEach((hex, index) => {
+      const [, la, lb] = oklab(hex);
+      const [, da, db] = oklab(dark[index]);
+      if (Math.hypot(la, lb) < 0.04) return; // greys have no hue
+      const gap = Math.abs(((Math.atan2(lb, la) - Math.atan2(db, da)) * 180 / Math.PI + 540) % 360 - 180);
+      expect(gap, `tile ${index}: ${hex} vs ${dark[index]}`).toBeLessThanOrEqual(15);
+    });
+  });
+
+  it("income and spending colours follow dark mode (no fixed colour codes in the record form)", () => {
+    // income tiles use the same green as income amounts (text-emerald-600 from tailwind.config.js)
+    const config = readFileSync(join(srcDir, "..", "tailwind.config.js"), "utf8");
+    const emerald600 = config.slice(config.indexOf("emerald: {")).match(/600: "(#[0-9a-f]{6})"/)?.[1];
+    expect(chartThemeFor("light").income).toBe(emerald600);
+    expect(INCOME_TINT).toBe(emerald600);
+    expect(readFileSync(join(srcDir, "QuickTransactionForm.tsx"), "utf8")).not.toMatch(/#[0-9a-fA-F]{6}\b/);
+    for (const mode of ["light", "dark"] as const) {
+      const theme = chartThemeFor(mode);
+      const card = mode === "light" ? "#ffffff" : "#1c1b19";
+      expect(contrast(theme.income, card), `${mode} income`).toBeGreaterThanOrEqual(3);
+      expect(contrast(theme.expense, card), `${mode} expense`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the record form survives the first account being added (hooks run in the same order)", () => {
+    const categories = [{ id: 3, name: "餐飲", kind: "expense", essential: true, color: "", icon: "utensils" }] as Category[];
+    const props = { kind: "expense" as const, categories, owner: "me", pending: false, onSubmit: vi.fn(), onCancel: vi.fn() };
+    const { rerender } = render(<MemoryRouter><QuickTransactionForm {...props} accounts={[]} /></MemoryRouter>);
+    expect(() => rerender(<MemoryRouter><QuickTransactionForm {...props} accounts={[{ id: 1, name: "現金", currency: "TWD", owner_label: "我" }] as Account[]} /></MemoryRouter>)).not.toThrow();
+    expect(screen.getByRole("button", { name: "餐飲" })).toBeTruthy();
+  });
+
+  it("every coloured text or pale background has a dark version", () => {
+    // 2026-12-19: dark brown warning text (text-amber-900) was unreadable and pale amber / mint patches glowed.
+    const css = readFileSync(join(srcDir, "index.css"), "utf8");
+    const colours = "red|emerald|amber|blue|rose|orange|yellow|green|teal|cyan|sky|indigo|violet|purple|pink|fuchsia|lime";
+    const pattern = new RegExp(`(?<![\\w-])(hover:)?((?:text-(?:${colours})-[5-9]00)|(?:bg-(?:${colours})-(?:50|100)(?:/\\d+)?)|(?:border-(?:${colours})-[1-3]00))(?![\\w/-])`, "g");
+    const used = new Set<string>();
+    for (const file of sourceFiles) for (const match of readFileSync(file, "utf8").matchAll(pattern)) used.add(match[0]);
+    const missing = [...used].filter((name) => {
+      const hover = name.startsWith("hover:");
+      const escaped = name.replace(/[:/]/g, (char) => `\\${char}`);
+      const selector = `.dark .${escaped}${hover ? ":hover" : ""}`;
+      const at = css.indexOf(selector);
+      return at < 0 || !/^[\s,{]/.test(css.slice(at + selector.length));
+    });
+    expect(missing.sort()).toEqual([]);
+    expect(used.size).toBeGreaterThan(10);
   });
 
   it("adding an account or a holding is not a bare + (that one means a new transaction)", () => {
@@ -151,3 +218,35 @@ describe("icons can be understood without words", () => {
     expect(investments).toMatch(/mark="minus" \/>\} label="賣出"/);
   });
 });
+
+function oklab(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function okDistance(a: string, b: string) {
+  const [x, y] = [oklab(a), oklab(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string) {
+  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
+function mix(fg: string, bg: string, alpha: number) {
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  return `#${[1, 3, 5].map((at) => Math.round(alpha * channel(fg, at) + (1 - alpha) * channel(bg, at)).toString(16).padStart(2, "0")).join("")}`;
+}

@@ -37,7 +37,7 @@ export function categoryTint(name: string, palette: string[]) {
   return palette[hash % palette.length];
 }
 
-export const INCOME_TINT = "#059669";
+export const INCOME_TINT = "#1a7f4b"; // tailwind.config.js emerald-600, the colour of income amounts
 
 /**
  * The one colour rule for a category, used by the record form, the transaction list, the overview,
@@ -45,20 +45,20 @@ export const INCOME_TINT = "#059669";
  * another, and 交通 and 居住 shared a colour). Income is green; spending categories take the
  * theme's twelve tile colours in category order, so the first twelve never repeat.
  */
-export function categoryColors(categories: Pick<Category, "id" | "name" | "kind">[], palette: string[]) {
+export function categoryColors(categories: Pick<Category, "id" | "name" | "kind">[], palette: string[], incomeTint = INCOME_TINT) {
   const byName = new Map<string, string>();
   [...categories]
     .filter((category) => category.kind !== "income")
     .sort((a, b) => a.id - b.id)
     .forEach((category, index) => byName.set(category.name, palette[index % palette.length]));
-  return (name: string, income = false) => (income ? INCOME_TINT : byName.get(name) ?? categoryTint(name, palette));
+  return (name: string, income = false) => (income ? incomeTint : byName.get(name) ?? categoryTint(name, palette));
 }
 
 /** categoryColors for pages: reads the shared categories query and the light/dark palette. */
 export function useCategoryColors() {
   const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
-  const palette = useChartTheme().categoryTiles;
-  return useMemo(() => categoryColors(categories.data || [], palette), [categories.data, palette]);
+  const theme = useChartTheme();
+  return useMemo(() => categoryColors(categories.data || [], theme.categoryTiles, theme.income), [categories.data, theme]);
 }
 
 /** Category name → icon slug, from the shared categories query. */

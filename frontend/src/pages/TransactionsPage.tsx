@@ -1353,7 +1353,7 @@ const KIND_CHOICES = [
 function KindChoices({ active, disabled, onChoose }: { active: ManualScenario | null; disabled: boolean; onChoose: (kind: ManualScenario) => void }) {
   return <>{KIND_CHOICES.map(({ kind, label, Icon, tone }) => (
     <Button key={kind} variant="ghost" icon={<Icon size={22} strokeWidth={2.5} />} label={label} aria-pressed={active === kind} disabled={disabled}
-      className={`h-12 w-full rounded-xl ${tone} ${active === kind ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 hover:opacity-70"}`}
+      className={`h-12 w-full rounded-xl ${tone} ${active === kind ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 hover:opacity-70 dark:opacity-60 dark:hover:opacity-80"}`}
       onClick={() => onChoose(kind)} />
   ))}</>;
 }
