@@ -5,9 +5,10 @@
 // money in / out use the same + / − as the amounts, the save tile is a ✓, and transaction
 // rows show the category's own icon instead of an arrow.
 import { readdirSync, readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { join } from "node:path";
 import { type ReactNode, useState } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,7 @@ import QuickTransactionForm from "./QuickTransactionForm";
 import { INCOME_TINT, categoryColors } from "./categoryIcons";
 import { chartThemeFor } from "./chartTheme";
 import { ExpenseIcon, IncomeIcon } from "./flowIcons";
-import { Button, PageActionSlotsContext, PageHeader } from "./ui";
+import { APP_LOGO_DARK, APP_LOGO_LIGHT, AppLogo, Button, PageActionSlotsContext, PageHeader } from "./ui";
 import type { Account, Category } from "./types";
 
 const srcDir = __dirname;
@@ -211,6 +212,29 @@ describe("icons can be understood without words", () => {
     expect(used.size).toBeGreaterThan(10);
   });
 
+  it("the app icon is black in dark mode and cream in light mode, everywhere it is shown", async () => {
+    // 2026-12-19: the cream icon tile stayed cream on the dark login screen.
+    document.documentElement.classList.remove("dark");
+    render(<AppLogo className="size-24" />);
+    const logo = screen.getByRole("img", { name: "財務居" });
+    expect(logo.getAttribute("src")).toBe(APP_LOGO_LIGHT);
+    await act(async () => {
+      document.documentElement.classList.add("dark");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(logo.getAttribute("src")).toBe(APP_LOGO_DARK);
+    document.documentElement.classList.remove("dark");
+    // the image files really are cream / black behind the "g"
+    const publicDir = join(srcDir, "..", "public");
+    const [lr, lg, lb] = firstPixel(join(publicDir, APP_LOGO_LIGHT));
+    const [dr, dg, db] = firstPixel(join(publicDir, APP_LOGO_DARK));
+    expect(Math.min(lr, lg, lb)).toBeGreaterThan(230);
+    expect(Math.max(dr, dg, db)).toBeLessThan(30);
+    // no page shows the icon file directly, so none can miss the dark version
+    const direct = sourceFiles.filter((file) => !file.endsWith("ui.tsx") && /finance-home-g-icon/.test(readFileSync(file, "utf8")));
+    expect(direct.map((file) => file.slice(srcDir.length + 1))).toEqual([]);
+  });
+
   it("adding an account or a holding is not a bare + (that one means a new transaction)", () => {
     const accounts = readFileSync(join(srcDir, "pages", "AccountsPage.tsx"), "utf8");
     const investments = readFileSync(join(srcDir, "pages", "InvestmentsPage.tsx"), "utf8");
@@ -250,4 +274,21 @@ function contrast(a: string, b: string) {
 function mix(fg: string, bg: string, alpha: number) {
   const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
   return `#${[1, 3, 5].map((at) => Math.round(alpha * channel(fg, at) + (1 - alpha) * channel(bg, at)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** RGB of a PNG's top-left pixel. Every PNG row filter leaves the first pixel of the first row unchanged. */
+function firstPixel(file: string) {
+  const png = readFileSync(file);
+  const chunks: Buffer[] = [];
+  let colourType = 0;
+  for (let at = 8; at < png.length; ) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString("ascii", at + 4, at + 8);
+    if (type === "IHDR") colourType = png[at + 8 + 9];
+    if (type === "IDAT") chunks.push(png.subarray(at + 8, at + 8 + length));
+    at += 12 + length;
+  }
+  expect([2, 6]).toContain(colourType); // truecolour, with or without alpha
+  const raw = inflateSync(Buffer.concat(chunks));
+  return [raw[1], raw[2], raw[3]];
 }

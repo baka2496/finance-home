@@ -40,13 +40,18 @@ export function chartThemeFor(mode: "light" | "dark"): ChartTheme {
   return mode === "dark" ? dark : light;
 }
 
-/** Chart palette that follows the app's light/dark switch. */
-export function useChartTheme(): ChartTheme {
+/** True while the app is in dark mode (the `dark` class on <html>); updates when the theme switches. */
+export function useDarkMode(): boolean {
   const [darkMode, setDarkMode] = useState(isDark);
   useEffect(() => {
     const observer = new MutationObserver(() => setDarkMode(isDark()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => observer.disconnect();
   }, []);
-  return darkMode ? dark : light;
+  return darkMode;
+}
+
+/** Chart palette that follows the app's light/dark switch. */
+export function useChartTheme(): ChartTheme {
+  return useDarkMode() ? dark : light;
 }
