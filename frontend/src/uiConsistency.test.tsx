@@ -126,11 +126,11 @@ describe("adding a transaction", () => {
     expect(document.activeElement).toBe(screen.getByRole("spinbutton", { name: "花費金額" }));
   });
 
-  it("shows the category picker without opening extra options", () => {
+  it("shows the category icons without opening extra options", () => {
     render(<QuickTransactionForm kind="expense" accounts={accounts} categories={categories} owner="me" pending={false} onSubmit={vi.fn()} onCancel={vi.fn()} />);
-    const category = screen.getByRole("combobox", { name: "分類" });
+    const category = screen.getByRole("group", { name: "分類" });
     expect(category.closest("details")).toBeNull();
-    expect([...(category as HTMLSelectElement).options].map((option) => option.text)).toEqual(["自動分類", "餐飲"]);
+    expect([...category.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"))).toEqual(["儲存支出", "餐飲"]);
   });
 });
 

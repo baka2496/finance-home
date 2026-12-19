@@ -39,7 +39,7 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
   const summary = summarize(points);
 
   if (all.length < 2) {
-    return <p className="mt-3 pb-2 text-xs text-slate-400">累積兩天以上的餘額紀錄後，這裡會出現淨資產走勢</p>;
+    return <p className="sr-only">累積兩天以上的餘額紀錄後，這裡會出現淨資產走勢</p>;
   }
 
   const days = TREND_RANGES.find((item) => item.key === range)?.days ?? 0;

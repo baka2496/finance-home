@@ -257,8 +257,10 @@ it("shows the most recent bill as paid after full settlement", async () => {
   );
 
   const card = await screen.findByRole("region", { name: "國泰世華銀行 信用卡 帳戶摘要" });
-  expect(await within(card).findByText("最近帳單 · 2026-09-23")).toBeTruthy();
-  expect(within(card).getByText("已繳清")).toBeTruthy();
+  // 2026-12-19: labels became icons; the words stay as screen-reader names.
+  expect(await within(card).findByText("最近帳單")).toBeTruthy();
+  expect(card.textContent).toContain("09/23");
+  expect(within(card).getByLabelText("已繳清")).toBeTruthy();
   expect(within(card).queryByText("尚未匯入")).toBeNull();
 });
 
@@ -282,8 +284,8 @@ it("keeps the credit-card summary compact and gives clear next actions", async (
   expect(within(card).getByText("目前欠款")).toBeTruthy();
   expect(await within(card).findByText("正式帳單")).toBeTruthy();
   expect(within(card).getByText("尚未匯入")).toBeTruthy();
-  expect(within(card).getByText("待核對欠款")).toBeTruthy();
-  expect(within(card).getByText("每月 23 日繳款")).toBeTruthy();
+  expect(within(card).getByLabelText("待核對欠款")).toBeTruthy();
+  expect(card.textContent).toContain("每月 23 日繳款");
   expect(within(card).getByRole("link", { name: "設定結帳日" })).toBeTruthy();
   const detailButton = within(card).getByRole("button", { name: "帳單明細" });
   expect(within(card).queryByRole("link", { name: "查看消費" })).toBeNull();
@@ -312,7 +314,7 @@ it("records a credit-card payment without requiring a formal bill", async () => 
   );
 
   const card = await screen.findByRole("region", { name: "國泰世華銀行 信用卡 帳戶摘要" });
-  await within(card).findByText("待核對欠款");
+  await within(card).findByLabelText("待核對欠款");
   await user.click(within(card).getByRole("button", { name: "記錄繳款" }));
   const dialog = screen.getByRole("dialog", { name: "記錄信用卡繳款" });
   expect(within(dialog).getByText("尚無正式帳單，仍可記錄已支付的金額。")).toBeTruthy();

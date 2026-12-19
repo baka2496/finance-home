@@ -1,7 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  ChevronRight,
   CircleAlert,
   CreditCard,
+  LineChart,
+  Plus,
+  ReceiptText,
+  RotateCcw,
+  TrendingDown,
+  TrendingUp,
+  BarChart3,
   Landmark,
   PiggyBank,
   PieChart as PieIcon,
@@ -59,16 +67,16 @@ function RecentTransactions({ owner }: { owner: string }) {
 
   return (
     <Card className="p-5 sm:p-6" aria-label="最近交易">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">最近交易</h2>
-        <Link to="/transactions" className="text-sm font-medium text-accent hover:underline">全部</Link>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="text-slate-400"><ReceiptText size={20} aria-hidden="true" /><span className="sr-only">最近交易</span></h2>
+        <Link to="/transactions" aria-label="全部交易" className="-mr-2 grid size-10 place-items-center rounded-full text-accent hover:bg-accent-soft"><ChevronRight size={20} aria-hidden="true" /></Link>
       </div>
       {recent.isPending ? (
         <div className="space-y-3 py-2">
           {[0, 1, 2].map((row) => <div key={row} className="h-12 animate-pulse rounded-xl bg-slate-100" />)}
         </div>
       ) : !items.length ? (
-        <p className="py-6 text-center text-sm text-slate-400">還沒有交易紀錄</p>
+        <p className="grid place-items-center py-6 text-slate-300"><ReceiptText size={28} aria-label="還沒有交易紀錄" /></p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {items.map((item) => {
@@ -83,7 +91,7 @@ function RecentTransactions({ owner }: { owner: string }) {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-medium text-ink">{item.description}</p>
-                  <p className="truncate text-xs text-slate-500">{item.category_name || "未分類"} · {item.transaction_date.slice(5).replace("-", "/")}</p>
+                  <p className="truncate text-xs tabular-nums text-slate-500"><span className="sr-only">{item.category_name || "未分類"} · </span>{item.transaction_date.slice(5).replace("-", "/")}</p>
                 </div>
                 <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${income ? "text-emerald-700" : "text-ink"}`}>
                   {money(item.base_amount)}
@@ -127,7 +135,7 @@ export default function DashboardPage() {
           icon={<CircleAlert />}
           title="無法載入財務資料"
           description={dashboard.error instanceof Error ? dashboard.error.message : "請確認後端服務是否已啟動。"}
-          action={<Button onClick={() => dashboard.refetch()}>重新載入</Button>}
+          action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => dashboard.refetch()} />}
         />
       </Card>
     );
@@ -143,15 +151,12 @@ export default function DashboardPage() {
         eyebrow={todayLabel()}
         title="總覽"
         action={
-          <Button variant="secondary" onClick={() => dashboard.refetch()} disabled={dashboard.isFetching}>
-            <RefreshCw size={16} className={dashboard.isFetching ? "animate-spin" : ""} />
-            更新畫面
-          </Button>
+          <Button variant="secondary" icon={<RefreshCw size={19} className={dashboard.isFetching ? "animate-spin" : ""} />} label="更新畫面" onClick={() => dashboard.refetch()} disabled={dashboard.isFetching} />
         }
       />
 
       <AttentionReminders owner={ownerFilter} />
-      {dashboard.isError && <p role="alert" className="mb-4 text-sm text-amber-700">更新失敗，目前保留上次載入的數字。<Button onClick={() => dashboard.refetch()}>重試</Button></p>}
+      {dashboard.isError && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">更新失敗，目前保留上次載入的數字。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => dashboard.refetch()} /></p>}
       {!hasData ? (
         <Card>
           <EmptyState
@@ -159,8 +164,8 @@ export default function DashboardPage() {
             title="先建立第一個帳戶"
             description="加入銀行、證券、加密貨幣或信用卡帳戶後，這裡會開始整理你的完整財務狀況。"
             action={
-              <Link to="/accounts">
-                <Button>建立帳戶</Button>
+              <Link to="/accounts?quick=create" aria-label="建立帳戶" className="grid size-14 place-items-center rounded-full bg-forest text-white shadow-sm">
+                <Plus size={26} aria-hidden="true" />
               </Link>
             }
           />
@@ -169,7 +174,7 @@ export default function DashboardPage() {
         <>
           <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
             <Card aria-label="淨資產" className="overflow-hidden p-5 pb-3 sm:p-6 sm:pb-3">
-              <p className="text-sm text-slate-500">淨資產</p>
+              <p className="text-slate-400"><Landmark size={18} aria-hidden="true" /><span className="sr-only">淨資產</span></p>
               <p className="mt-1 font-display text-[40px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-5xl"><Amount value={money(data.net_worth)} /></p>
               <NetWorthTrendChart trend={data.net_worth_trend} />
             </Card>
@@ -182,7 +187,7 @@ export default function DashboardPage() {
                 iconTone="accent"
                 label="本月儲蓄"
                 value={money(data.month_savings)}
-                subtext={data.savings_rate === null ? undefined : `儲蓄率 ${number(data.savings_rate, 1)}%`}
+                subtext={data.savings_rate === null ? undefined : <><span className="sr-only">儲蓄率 </span>{number(data.savings_rate, 1)}%</>}
               />
               <Figure icon={<CreditCard size={17} />} iconTone="slate" label="總負債" value={money(data.liabilities)} />
             </FigureRow>
@@ -191,11 +196,9 @@ export default function DashboardPage() {
           <div className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_1fr]">
             <Card className="p-5 sm:p-6">
               <div className="mb-5 flex items-center justify-between">
-                <div>
-                  <h2 className="text-[17px] font-semibold text-ink">近六個月現金流</h2>
-                </div>
+                <h2 className="text-slate-400"><BarChart3 size={20} aria-hidden="true" /><span className="sr-only">近六個月現金流</span></h2>
                 <Badge tone={saved ? "green" : "red"}>
-                  {saved ? "本月有結餘" : "本月支出較高"}
+                  {saved ? <TrendingUp size={16} aria-label="本月有結餘" /> : <TrendingDown size={16} aria-label="本月支出較高" />}
                 </Badge>
               </div>
               <div className="h-[280px]">
@@ -218,9 +221,7 @@ export default function DashboardPage() {
           <div className="mt-4">
             <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-[17px] font-semibold text-ink">資產走勢圖</h2>
-                </div>
+                <h2 className="text-slate-400"><LineChart size={20} aria-hidden="true" /><span className="sr-only">資產走勢圖</span></h2>
                 <div className="flex flex-wrap gap-3 text-xs text-slate-500">
                   <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.ink }} />總資產</span>
                   <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.accent }} />淨資產</span>
@@ -264,9 +265,7 @@ export default function DashboardPage() {
 
           <div className="mt-4 grid gap-4 xl:grid-cols-2">
             <Card className="p-5 sm:p-6">
-              <div className="mb-3">
-                <h2 className="text-[17px] font-semibold text-ink">資產配置</h2>
-              </div>
+              <h2 className="mb-3 text-slate-400"><PieIcon size={20} aria-hidden="true" /><span className="sr-only">資產配置</span></h2>
               {data.allocation.length ? (
                 <>
                   <div className="mx-auto h-[200px] max-w-sm">
@@ -297,9 +296,7 @@ export default function DashboardPage() {
             </Card>
 
             <Card className="p-5 sm:p-6">
-              <div>
-                <h2 className="text-[17px] font-semibold text-ink">本月支出重點</h2>
-              </div>
+              <h2 className="text-slate-400"><ExpenseIcon size={20} aria-hidden="true" /><span className="sr-only">本月支出重點</span></h2>
               {data.category_expenses.length ? (
                 <div className="mt-5 space-y-4">
                   {data.category_expenses.slice(0, 5).map((item) => {

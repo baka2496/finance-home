@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { CalendarCheck, CreditCard, ReceiptText, RotateCcw, Settings2 } from "lucide-react";
 import { Badge, Button, Card, money } from "./ui";
 
 interface Bill {
@@ -67,25 +68,23 @@ export default function CreditCardCycles({
   return (
     <Card className="mt-6 scroll-mt-24 p-4 sm:p-5" id="card-cycles">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold">信用卡帳期與繳款</h2>
-        <Link to="/settings#email" className="rounded-xl px-3 py-2 text-sm font-semibold text-emerald-700">
-          管理自動記帳
+        <h2 className="text-slate-400"><CreditCard size={20} aria-hidden="true" /><span className="sr-only">信用卡帳期與繳款</span></h2>
+        <Link to="/settings#email" aria-label="管理自動記帳" className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50">
+          <Settings2 size={19} aria-hidden="true" />
         </Link>
       </div>
-      <p className="mt-1 text-xs text-slate-500">
-        本期應繳以正式帳單為準；未收到帳單也可以記錄實際繳款。
-      </p>
-      {isLoading && <p role="status" className="mt-4">正在載入帳期…</p>}
+      <p className="sr-only">本期應繳以正式帳單為準；未收到帳單也可以記錄實際繳款。</p>
+      {isLoading && <p role="status" className="sr-only">正在載入帳期…</p>}
       {isError && (
         <div role="alert" className="mt-4 text-sm text-red-700">
-          帳期暫時無法更新
-          {onRetry && <Button variant="secondary" className="ml-3" onClick={onRetry}>重試</Button>}
+          <span className="sr-only">帳期暫時無法更新</span>
+          {onRetry && <Button variant="secondary" icon={<RotateCcw size={18} />} label="重試" onClick={onRetry} />}
         </div>
       )}
       {!isLoading && !isError && !visible.length && (
-        <p className="mt-4 text-sm text-slate-500">尚未設定信用卡郵件記帳，連接後可在這裡查看帳期。</p>
+        <p className="sr-only">尚未設定信用卡郵件記帳，連接後可在這裡查看帳期。</p>
       )}
-      <div className="mt-4 space-y-3">
+      <div className={visible.length ? "mt-4 space-y-3" : "space-y-3"}>
         {visible.map((cycle) => (
           <details
             className="group scroll-mt-24 rounded-2xl border border-slate-200 p-4"
@@ -94,7 +93,7 @@ export default function CreditCardCycles({
           >
             <summary className="cursor-pointer text-sm font-semibold">
               <span>{cycle.rule_name}</span>
-              <span className="ml-2 font-normal text-slate-500">每月 {cycle.payment_due_day} 日繳款</span>
+              <span className="ml-2 inline-flex items-center gap-1 font-normal text-slate-500"><CalendarCheck size={13} aria-hidden="true" /><span className="sr-only">每月 </span>{cycle.payment_due_day}<span className="sr-only"> 日繳款</span></span>
             </summary>
             <p className={`mt-3 text-xs ${cycle.cycle_boundary_known ? "text-slate-500" : "text-amber-700"}`}>
               {cycle.cycle_boundary_known
@@ -153,9 +152,10 @@ export default function CreditCardCycles({
             </div>
             <Link
               to={`/transactions?account=${cycle.card_account_id}&month=all&search=&unclassified=0&excluded=0&page=1`}
-              className="mt-3 inline-block py-2 text-sm font-semibold text-emerald-700"
+              aria-label="查看這張卡的消費"
+              className="mt-3 grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
             >
-              查看這張卡的消費 →
+              <ReceiptText size={19} aria-hidden="true" />
             </Link>
           </details>
         ))}

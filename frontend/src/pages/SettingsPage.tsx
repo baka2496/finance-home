@@ -2,9 +2,24 @@ import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
+  AlertCircle,
+  CalendarCheck,
+  ChevronRight,
+  CreditCard,
+  FileLock2,
+  PauseCircle,
+  ReceiptText,
+  Settings2,
+  Zap,
   Bitcoin,
   BookOpen,
   Check,
+  CheckCircle2,
+  ChevronUp,
+  Plus,
+  RotateCcw,
+  Unplug,
+  X,
   CircleAlert,
   ChevronDown,
   Database,
@@ -108,7 +123,7 @@ function MobileSettingsSection({
         <span className="min-w-0 flex-1">
           <span className="font-bold text-ink">{title}</span>
         </span>
-        {status && <span className={cn("settings-mobile-section-status max-w-24 shrink-0 text-xs font-semibold", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{status}</span>}
+        {status && <span className={cn("settings-mobile-section-status shrink-0", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{warning ? <AlertCircle size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}<span className="sr-only">{status}</span></span>}
         <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
       </button>
       <div
@@ -761,7 +776,7 @@ export default function SettingsPage() {
         />
       </div>
 
-      {failedQueries.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">部分設定暫時無法更新：{failedQueries.map(([name]) => name).join("、")}。這不代表設定被刪除；已有內容會保留。<Button variant="ghost" onClick={() => failedQueries.forEach(([, query]) => query.refetch())}>重新載入設定</Button></div>}
+      {failedQueries.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
       {message && (
         <div role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
           <span className="flex items-center gap-2">{messageTone === "success" ? <Check size={16} /> : <CircleAlert size={16} />} {message}</span>
@@ -769,7 +784,7 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <p className="mb-2 text-xs font-bold uppercase tracking-[.16em] text-slate-400 md:hidden">常用設定</p>
+      <p className="sr-only">常用設定</p>
 
       <MobileSettingsSection
         id="appearance"
@@ -787,27 +802,29 @@ export default function SettingsPage() {
               type="button"
               aria-pressed={theme === "light"}
               className={cn(
-                "flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition",
+                "flex h-11 min-w-16 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition",
                 theme === "light"
                   ? "bg-white text-ink shadow-sm ring-1 ring-slate-200"
                   : "text-slate-500 hover:bg-white/70 hover:text-slate-800",
               )}
+              aria-label="淺色"
               onClick={() => changeTheme("light")}
             >
-              <Sun size={17} /> 淺色
+              <Sun size={19} aria-hidden="true" />
             </button>
             <button
               type="button"
               aria-pressed={theme === "dark"}
               className={cn(
-                "flex h-11 min-w-28 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition",
+                "flex h-11 min-w-16 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition",
                 theme === "dark"
                   ? "bg-accent text-white shadow-sm"
                   : "text-slate-500 hover:bg-white/70 hover:text-slate-800",
               )}
+              aria-label="深色"
               onClick={() => changeTheme("dark")}
             >
-              <Moon size={17} /> 深色
+              <Moon size={19} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -839,15 +856,15 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
-              <Button onClick={downloadBackup} disabled={backupPending}><Download size={16} /> {backupPending ? "正在準備備份…" : "匯出備份"}</Button>
+              <Button icon={<Download size={20} className={backupPending ? "animate-pulse" : ""} />} label={backupPending ? "正在準備備份…" : "匯出備份"} onClick={downloadBackup} disabled={backupPending} />
               <Button
                 variant="secondary"
+                icon={<Upload size={20} />}
+                label="還原備份"
                 onClick={() => {
                   if (window.confirm("還原會取代目前財務資料。請先確認已匯出最新備份。")) restoreInput.current?.click();
                 }}
-              >
-                <Upload size={16} /> 還原備份
-              </Button>
+              />
               <input
                 ref={restoreInput}
                 type="file"
@@ -901,9 +918,7 @@ export default function SettingsPage() {
             </div>
           </div>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-            <Button variant="secondary" onClick={() => refreshFx.mutate()} disabled={refreshFx.isPending}>
-              <RefreshCw size={15} className={refreshFx.isPending ? "animate-spin" : ""} /> 更新匯率
-            </Button>
+            <Button variant="secondary" icon={<RefreshCw size={19} className={refreshFx.isPending ? "animate-spin" : ""} />} label="更新匯率" onClick={() => refreshFx.mutate()} disabled={refreshFx.isPending} />
           </div>
         </Card>
         </MobileSettingsSection>
@@ -942,17 +957,13 @@ export default function SettingsPage() {
             {binanceConnections.data?.some((item) => item.connected) && (
               <Button
                 variant="secondary"
+                icon={<RefreshCw size={19} className={syncBinance.isPending ? "animate-spin" : ""} />}
+                label={blockedConnections.length ? "立即同步（幣安暫時限制請求，請等待系統自動重試）" : "立即同步"}
                 onClick={() => syncBinance.mutate(undefined)}
                 disabled={syncBinance.isPending || blockedConnections.length > 0}
-                title={blockedConnections.length ? "幣安暫時限制請求，請等待系統自動重試" : undefined}
-              >
-                <RefreshCw size={15} className={syncBinance.isPending ? "animate-spin" : ""} />
-                立即同步
-              </Button>
+              />
             )}
-            <Button variant="ghost" onClick={() => setExchangeSettingsOpen((value) => !value)}>
-              <KeyRound size={15} /> {exchangeSettingsOpen ? "收起" : "連接帳戶"}
-            </Button>
+            <Button variant={exchangeSettingsOpen ? "secondary" : "ghost"} icon={exchangeSettingsOpen ? <ChevronUp size={19} /> : <KeyRound size={19} />} label={exchangeSettingsOpen ? "收起" : "連接帳戶"} aria-expanded={exchangeSettingsOpen} onClick={() => setExchangeSettingsOpen((value) => !value)} />
           </div>
         </div>
 
@@ -1026,22 +1037,23 @@ export default function SettingsPage() {
                 <div className="mt-3 flex gap-2">
                   <Button
                     variant="secondary"
+                    icon={<RefreshCw size={18} />}
+                    label="同步"
                     onClick={() => syncBinance.mutate(item.account_id)}
                     disabled={syncBinance.isPending || Boolean(utcDate(item.backoff_until) && (utcDate(item.backoff_until)?.getTime() || 0) > Date.now())}
-                  >
-                    同步
-                  </Button>
+                  />
                   <Button
                     variant="ghost"
+                    icon={<Unplug size={18} />}
+                    label="停止同步"
+                    className="text-red-600 hover:bg-red-50"
                     onClick={() => {
                       if (window.confirm("停止同步後會保留目前帳戶與持倉資料，確定要停止嗎？")) {
                         disconnectBinance.mutate(item.account_id);
                       }
                     }}
                     disabled={disconnectBinance.isPending}
-                  >
-                    停止同步
-                  </Button>
+                  />
                 </div>
               </div>
             ))}
@@ -1069,9 +1081,7 @@ export default function SettingsPage() {
               </FormStep>
             </div>
             <div className="flex justify-end">
-              <Button type="submit" disabled={connectBinance.isPending || !binanceConnections.data?.length}>
-                <Save size={15} /> {connectBinance.isPending ? "驗證並同步中…" : "安全連接並同步"}
-              </Button>
+              <Button type="submit" icon={<Check size={22} />} className="size-12" busy={connectBinance.isPending} label={connectBinance.isPending ? "驗證並同步中…" : "安全連接並同步"} disabled={connectBinance.isPending || !binanceConnections.data?.length} />
             </div>
             {connectBinance.isError && (
               <p className="text-sm text-red-600">
@@ -1125,14 +1135,16 @@ export default function SettingsPage() {
               <>
                 <Button
                   variant="secondary"
+                  icon={<RefreshCw size={19} className={syncGmail.isPending ? "animate-spin" : ""} />}
+                  label={syncGmail.isPending ? "同步中…" : "立即同步"}
                   onClick={() => syncGmail.mutate()}
                   disabled={syncGmail.isPending || !emailRules.data?.some((rule) => rule.active && !rule.paused_reason)}
-                >
-                  <RefreshCw size={15} className={syncGmail.isPending ? "animate-spin" : ""} />
-                  {syncGmail.isPending ? "同步中…" : "立即同步"}
-                </Button>
+                />
                 <Button
-                  variant="ghost"
+                  variant={emailSettingsOpen ? "secondary" : "ghost"}
+                  icon={emailSettingsOpen ? <ChevronUp size={19} /> : <Plus size={20} />}
+                  label={emailSettingsOpen ? "收起設定" : "新增信用卡"}
+                  aria-expanded={emailSettingsOpen}
                   onClick={() => {
                     if (emailSettingsOpen) {
                       setEmailSettingsOpen(false);
@@ -1142,22 +1154,21 @@ export default function SettingsPage() {
                       startCreatingEmailRule();
                     }
                   }}
-                >
-                  <KeyRound size={15} /> {emailSettingsOpen ? "收起設定" : "新增信用卡"}
-                </Button>
+                />
               </>
             ) : (
               <Button
+                icon={<Mail size={20} />}
+                label={authorizeGmail.isPending ? "正在前往 Google…" : gmail.data?.reconnect_required ? "重新連接 Gmail" : "連接 Gmail"}
+                busy={authorizeGmail.isPending}
                 onClick={() => authorizeGmail.mutate()}
                 disabled={authorizeGmail.isPending || !gmail.data?.configured}
-              >
-                <Mail size={15} /> {authorizeGmail.isPending ? "正在前往 Google…" : gmail.data?.reconnect_required ? "重新連接 Gmail" : "連接 Gmail"}
-              </Button>
+              />
             )}
           </div>
         </div>
 
-        {gmail.isError && <div role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">無法確認 Gmail 狀態，請重新載入。<Button variant="ghost" onClick={() => gmail.refetch()}>重試</Button></div>}
+        {gmail.isError && <div role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700"><span className="flex items-center gap-2"><AlertCircle size={18} aria-label="無法確認 Gmail 狀態，請重新載入。" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => gmail.refetch()} /></span></div>}
         {!gmail.isLoading && !gmail.isError && !gmail.data?.configured && (
           <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
             目前無法連接 Gmail，請稍後再試。
@@ -1203,14 +1214,14 @@ export default function SettingsPage() {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <Link className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-forest" to={`/transactions?month=${gmail.data?.latest_transaction_date?.slice(0, 7) || "all"}&search=&account=&unclassified=0&page=1`}>查看匯入交易</Link>
-          {!!gmail.data?.paused_rules && <Link className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800" to="/accounts">{gmail.data.paused_rules} 張卡因帳戶封存而暫停，前往恢復</Link>}
+          <Link aria-label="查看匯入交易" className="grid size-10 place-items-center rounded-full border border-slate-200 text-forest" to={`/transactions?month=${gmail.data?.latest_transaction_date?.slice(0, 7) || "all"}&search=&account=&unclassified=0&page=1`}><ReceiptText size={18} aria-hidden="true" /></Link>
+          {!!gmail.data?.paused_rules && <Link aria-label={`${gmail.data.paused_rules} 張卡因帳戶封存而暫停，前往恢復`} className="flex h-10 items-center gap-1.5 rounded-full bg-amber-50 px-3 text-sm tabular-nums text-amber-800" to="/accounts"><PauseCircle size={17} aria-hidden="true" />{gmail.data.paused_rules}</Link>}
         </div>
         {!!gmail.data?.issues?.length && <details className="mt-4 rounded-xl border border-amber-200 p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-amber-800">需要處理的郵件（{gmail.data.issues.length}，最多顯示最近 20 封）</summary>
+          <summary aria-label={`需要處理的郵件（${gmail.data.issues.length}，最多顯示最近 20 封）`} className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-amber-800"><AlertCircle size={18} aria-hidden="true" /><Mail size={17} aria-hidden="true" />{gmail.data.issues.length}</summary>
           <div className="mt-3 space-y-3">{gmail.data.issues.map((issue) => <div key={issue.id} className="rounded-xl bg-amber-50 p-3 text-sm">
             <p className="break-words font-semibold">{issue.subject}</p><p className="mt-1 text-xs text-slate-500">{issue.message_date?.slice(0, 10)} · {issue.reason}</p>
-            {issue.action === "password" ? <Button variant="ghost" onClick={() => { const rule = emailRules.data?.find((item) => item.id === issue.rule_id); if (rule) startEditingEmailRule(rule); }}>補上帳單密碼</Button> : <Button variant="ghost" disabled={syncGmail.isPending} onClick={() => syncGmail.mutate()}>重新同步</Button>}
+            {issue.action === "password" ? <Button variant="ghost" icon={<KeyRound size={18} />} label="補上帳單密碼" onClick={() => { const rule = emailRules.data?.find((item) => item.id === issue.rule_id); if (rule) startEditingEmailRule(rule); }} /> : <Button variant="ghost" icon={<RefreshCw size={18} />} label="重新同步" disabled={syncGmail.isPending} onClick={() => syncGmail.mutate()} />}
           </div>)}</div>
         </details>}
 
@@ -1235,12 +1246,11 @@ export default function SettingsPage() {
               />
               <Button
                 type="button"
+                icon={<ImageUp size={20} className={emailScreenshotBusy ? "animate-pulse" : ""} />}
+                label={emailScreenshotBusy ? "正在讀取截圖…" : "選擇郵件截圖"}
                 onClick={() => emailScreenshotInput.current?.click()}
                 disabled={emailScreenshotBusy || quickSetupGmailCard.isPending}
-              >
-                <ImageUp size={16} className={emailScreenshotBusy ? "animate-pulse" : ""} />
-                {emailScreenshotBusy ? "正在讀取截圖…" : "選擇郵件截圖"}
-              </Button>
+              />
             </div>
 
             {emailScreenshotBusy && (
@@ -1290,15 +1300,17 @@ export default function SettingsPage() {
                 </label>
                 <Button
                   type="button"
+                  icon={<Check size={22} />}
+                  className="size-12"
+                  busy={quickSetupGmailCard.isPending}
+                  label={quickSetupGmailCard.isPending ? "建立並同步中…" : "確認並建立"}
                   disabled={quickSetupGmailCard.isPending || !selectedGmailCandidate || !quickPaymentAccountId}
                   onClick={() => quickSetupGmailCard.mutate({
                     candidate_key: selectedGmailCandidate,
                     payment_account_id: Number(quickPaymentAccountId),
                     ...(emailScreenshotAnalysis.card_last4 ? { card_last4: emailScreenshotAnalysis.card_last4 } : {}),
                   })}
-                >
-                  <Check size={16} /> {quickSetupGmailCard.isPending ? "建立並同步中…" : "確認並建立"}
-                </Button>
+                />
               </div>
             )}
 
@@ -1313,12 +1325,11 @@ export default function SettingsPage() {
               <Button
                 type="button"
                 variant="secondary"
+                icon={<Search size={20} className={discoverGmailCards.isPending ? "animate-pulse" : ""} />}
+                label={discoverGmailCards.isPending ? "正在安全偵測…" : gmailCandidates.length ? "重新偵測 Gmail" : "自動偵測 Gmail"}
                 onClick={() => discoverGmailCards.mutate()}
                 disabled={discoverGmailCards.isPending}
-              >
-                <Search size={16} className={discoverGmailCards.isPending ? "animate-pulse" : ""} />
-                {discoverGmailCards.isPending ? "正在安全偵測…" : gmailCandidates.length ? "重新偵測 Gmail" : "自動偵測 Gmail"}
-              </Button>
+              />
             </div>
 
             {discoverGmailCards.isPending && (
@@ -1353,14 +1364,16 @@ export default function SettingsPage() {
                 </label>
                 <Button
                   type="button"
+                  icon={<Check size={22} />}
+                  className="size-12"
+                  busy={quickSetupGmailCard.isPending}
+                  label={quickSetupGmailCard.isPending ? "建立並同步中…" : "確認並開始同步"}
                   disabled={quickSetupGmailCard.isPending || !selectedGmailCandidate || !quickPaymentAccountId}
                   onClick={() => quickSetupGmailCard.mutate({
                     candidate_key: selectedGmailCandidate,
                     payment_account_id: Number(quickPaymentAccountId),
                   })}
-                >
-                  <Check size={16} /> {quickSetupGmailCard.isPending ? "建立並同步中…" : "確認並開始同步"}
-                </Button>
+                />
               </div>
             )}
 
@@ -1383,10 +1396,11 @@ export default function SettingsPage() {
                 <span>正在編輯「{editingEmailRule.name}」</span>
                 <button
                   type="button"
-                  className="font-semibold"
+                  aria-label="取消"
+                  className="grid size-9 place-items-center rounded-full font-semibold"
                   onClick={startCreatingEmailRule}
                 >
-                  取消
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1436,16 +1450,14 @@ export default function SettingsPage() {
                     <span>到繳款日自動在財務居記錄扣款；餘額不足或金額不合理時先暫停並提醒。</span>
                   </label>
                   <details className="rounded-xl border border-slate-100 px-3 py-2">
-                    <summary className="cursor-pointer list-none text-xs font-semibold text-slate-500">電子帳單需要密碼？</summary>
+                    <summary aria-label="電子帳單需要密碼？" className="flex cursor-pointer list-none items-center gap-1 text-slate-500"><FileLock2 size={18} aria-hidden="true" /></summary>
                     <Input name="statement_password" type="password" autoComplete="off" className="mt-3" placeholder="輸入電子帳單 PDF 密碼" />
                   </details>
                 </div>
               </FormStep>
             </div>
             <div className="flex justify-end">
-              <Button type="submit" disabled={saveEmailRule.isPending || !cardAccounts.length || !paymentAccounts.length}>
-                <Save size={15} /> {saveEmailRule.isPending ? "儲存中…" : editingEmailRule ? "儲存變更" : "開始自動記帳"}
-              </Button>
+              <Button type="submit" icon={<Check size={22} />} className="size-12" busy={saveEmailRule.isPending} label={saveEmailRule.isPending ? "儲存中…" : editingEmailRule ? "儲存變更" : "開始自動記帳"} disabled={saveEmailRule.isPending || !cardAccounts.length || !paymentAccounts.length} />
             </div>
             {!cardAccounts.length && (
               <p className="text-sm text-amber-700">請先到帳戶頁建立一個「信用卡」負債帳戶。</p>
@@ -1461,32 +1473,31 @@ export default function SettingsPage() {
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-800">{rule.name}</p>
                     <p className="mt-1 truncate text-xs text-slate-400">
-                      {rule.payment_account_name}扣款 · 每月 {rule.payment_due_day || 23} 日
+                      {rule.payment_account_name}<span className="sr-only">扣款 · 每月</span> · {rule.payment_due_day || 23}<span className="sr-only"> 日</span>
                     </p>
                   </div>
                   <span className="flex shrink-0 items-center gap-2">
-                    <Badge tone={rule.paused_reason ? "amber" : rule.auto_pay ? "green" : "slate"}>{rule.paused_reason ? "已暫停" : rule.auto_pay ? "自動記帳" : "只匯入"}</Badge>
+                    <Badge tone={rule.paused_reason ? "amber" : rule.auto_pay ? "green" : "slate"}>{rule.paused_reason ? <PauseCircle size={14} aria-label="已暫停" /> : rule.auto_pay ? <Zap size={14} aria-label="自動記帳" /> : <Download size={14} aria-label="只匯入" />}</Badge>
                     <ChevronDown size={16} className="text-slate-400 transition group-open:rotate-180" />
                   </span>
                 </summary>
                 <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  {rule.paused_reason && <p className="mb-2 text-amber-700">{rule.paused_reason}。<Link to="/accounts" className="underline">前往帳戶</Link></p>}
+                  {rule.paused_reason && <p className="mb-2 text-amber-700">{rule.paused_reason}。<Link to="/accounts" aria-label="前往帳戶" className="ml-1 inline-grid size-8 place-items-center rounded-full align-middle hover:bg-amber-50"><ChevronRight size={17} aria-hidden="true" /></Link></p>}
                   <p>{rule.closing_day ? `每月 ${rule.closing_day} 日結帳` : "結帳日未知；不會以繳款日推算，收到正式帳單後再確認"}</p>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => startEditingEmailRule(rule)}>
-                    編輯設定
-                  </Button>
+                  <Button variant="secondary" icon={<Pencil size={18} />} label={`編輯設定 ${rule.name || ""}`.trim()} onClick={() => startEditingEmailRule(rule)} />
                   <Button
                     variant="ghost"
+                    icon={<Unplug size={18} />}
+                    label={`停止自動記帳 ${rule.name}`}
+                    className="text-red-600 hover:bg-red-50"
                     onClick={() => {
                       if (window.confirm(`停止「${rule.name}」的郵件同步嗎？既有資料會保留。`)) {
                         deactivateEmailRule.mutate(rule.id);
                       }
                     }}
-                  >
-                    停止自動記帳
-                  </Button>
+                  />
                 </div>
               </details>
             ))}
@@ -1496,9 +1507,9 @@ export default function SettingsPage() {
         {cardCycles.data?.length ? (
           <details className="group mt-4 rounded-xl border border-slate-100">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-              <span>
-                <span className="block text-sm font-semibold text-slate-800">帳期與繳款</span>
-                <span className="mt-1 block text-xs text-slate-400">{cardCycles.data.length} 張信用卡 · 點擊查看未出帳與繳款紀錄</span>
+              <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <CalendarCheck size={18} aria-hidden="true" />
+                <span className="sr-only">帳期與繳款：</span><CreditCard size={16} aria-hidden="true" className="text-slate-400" />{cardCycles.data.length}<span className="sr-only"> 張信用卡 · 點擊查看未出帳與繳款紀錄</span>
               </span>
               <ChevronDown size={16} className="shrink-0 text-slate-400 transition group-open:rotate-180" />
             </summary>
@@ -1545,7 +1556,7 @@ export default function SettingsPage() {
         {cardBills.data?.length ? (
           <details className="group mt-3 overflow-hidden rounded-xl border border-slate-100">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-700">
-              最近信用卡帳單（{cardBills.data.length}）
+              <span className="flex items-center gap-2"><ReceiptText size={18} aria-hidden="true" /><span className="sr-only">最近信用卡帳單</span>{cardBills.data.length}</span>
               <ChevronDown size={16} className="shrink-0 text-slate-400 transition group-open:rotate-180" />
             </summary>
             <div className="divide-y divide-slate-100 border-t border-slate-100">
@@ -1578,26 +1589,27 @@ export default function SettingsPage() {
         {gmail.data?.connected && (
           <details className="group mt-3 rounded-xl border border-transparent px-2 py-1">
             <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-slate-400">
-              其他連線設定
+              <Settings2 size={17} aria-label="其他連線設定" />
               <ChevronDown size={15} className="transition group-open:rotate-180" />
             </summary>
             <div className="mt-2 flex justify-end border-t border-slate-100 pt-2">
               <Button
                 variant="ghost"
+                icon={<Unplug size={19} />}
+                label="停止 Gmail 連接"
+                className="text-red-600 hover:bg-red-50"
                 onClick={() => {
                   if (window.confirm("停止 Gmail 連接嗎？既有交易、自動分類與帳單會保留。")) disconnectGmail.mutate();
                 }}
                 disabled={disconnectGmail.isPending}
-              >
-                停止 Gmail 連接
-              </Button>
+              />
             </div>
           </details>
         )}
       </Card>
       </MobileSettingsSection>
 
-      <p className="mb-2 mt-6 text-xs font-bold uppercase tracking-[.16em] text-slate-400 md:hidden">其他設定</p>
+      <p className="sr-only">其他設定</p><div className="mt-6 md:hidden" aria-hidden="true" />
 
       <MobileSettingsSection
         id="categories"
@@ -1643,10 +1655,8 @@ export default function SettingsPage() {
               </p>
             )}
             <div className="flex justify-end gap-2">
-              {editingRuleId && <Button type="button" variant="ghost" onClick={resetRuleForm}>取消修改</Button>}
-              <Button type="submit" disabled={saveRule.isPending || !ruleKeyword.trim() || !ruleCategoryId}>
-                <Save size={15} /> {editingRuleId ? "儲存修改" : "新增自動分類"}
-              </Button>
+              {editingRuleId && <Button type="button" variant="ghost" icon={<X size={19} />} label="取消修改" onClick={resetRuleForm} />}
+              <Button type="submit" icon={editingRuleId ? <Check size={22} /> : <Plus size={22} />} className="size-12" busy={saveRule.isPending} label={editingRuleId ? "儲存修改" : "新增自動分類"} disabled={saveRule.isPending || !ruleKeyword.trim() || !ruleCategoryId} />
             </div>
           </form>
         </div>

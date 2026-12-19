@@ -1,7 +1,16 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
+  ArrowLeftRight,
+  Ellipsis,
   Bitcoin,
+  Check,
+  Coins,
+  Layers,
+  Minus,
+  RotateCcw,
+  Zap,
   ChevronDown,
   CircleAlert,
   Clock3,
@@ -581,16 +590,9 @@ export default function InvestmentsPage() {
         title="投資持倉"
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-              <RefreshCw size={16} className={refresh.isPending ? "animate-spin" : ""} />
-              更新行情
-            </Button>
-            <Button variant="secondary" onClick={() => openTradeDialog("sell")} disabled={!sellPositions.length}>
-              賣出
-            </Button>
-            <Button onClick={() => openTradeDialog("buy")}>
-              <Plus size={16} /> 買入
-            </Button>
+            <Button variant="secondary" icon={<RefreshCw size={19} className={refresh.isPending ? "animate-spin" : ""} />} label="更新行情" onClick={() => refresh.mutate()} disabled={refresh.isPending} />
+            <Button variant="secondary" icon={<Minus size={20} />} label="賣出" onClick={() => openTradeDialog("sell")} disabled={!sellPositions.length} />
+            <Button icon={<Plus size={20} />} label="買入" onClick={() => openTradeDialog("buy")} />
           </div>
         }
       />
@@ -598,18 +600,18 @@ export default function InvestmentsPage() {
       {refreshMessage && (
         <div className="mb-5 flex items-start justify-between rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">
           <span>{refreshMessage}</span>
-          <button onClick={() => setRefreshMessage("")}>×</button>
+          <button aria-label="關閉訊息" className="grid size-8 shrink-0 place-items-center rounded-full" onClick={() => setRefreshMessage("")}>×</button>
         </div>
       )}
 
-      {positions.isError && positions.data && <p role="alert" className="mb-4 text-amber-800">持倉更新失敗，目前保留上次資料。<Button onClick={() => positions.refetch()}>重試</Button></p>}
+      {positions.isError && positions.data && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-800"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">持倉更新失敗，目前保留上次資料。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => positions.refetch()} /></p>}
       {positions.isError && !positions.data ? (
         <Card className="overflow-hidden">
           <EmptyState
             icon={<CircleAlert size={26} />}
             title="持倉資料載入失敗"
             description={(positions.error as Error).message || "目前無法取得持倉，請稍後再試。"}
-            action={<Button onClick={() => positions.refetch()}>重新載入</Button>}
+            action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => positions.refetch()} />}
           />
         </Card>
       ) : positions.isPending ? (
@@ -644,7 +646,7 @@ export default function InvestmentsPage() {
           iconTone="accent"
           label="現貨與股票市值（折合 TWD）"
           value={money(totalValue)}
-          subtext={`${positions.data?.length || 0} 項持倉${totals.futures ? `，含 ${totals.futures} 項合約` : ""}`}
+          subtext={<><Layers size={12} className="mr-1 inline" aria-hidden="true" />{positions.data?.length || 0}{totals.futures ? <> · <Zap size={12} className="mx-0.5 inline" aria-hidden="true" />{totals.futures}</> : null}<span className="sr-only"> 項持倉</span></>}
         />
         <Figure icon={<Wallet size={17} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} />
         <Figure
@@ -654,10 +656,10 @@ export default function InvestmentsPage() {
           value={money(totalProfit)}
           tone={totalProfit >= 0 ? "positive" : "negative"}
           subtext={totals.futures
-            ? "含幣安合約未實現損益"
+            ? <><Zap size={12} className="inline" aria-label="含幣安合約未實現損益" /></>
             : totalCost
               ? `${number((totalProfit / totalCost) * 100, 2)}%`
-              : "尚無成本資料"}
+              : <span aria-label="尚無成本資料">—</span>}
         />
       </FigureRow>
 
@@ -667,14 +669,12 @@ export default function InvestmentsPage() {
             icon={<LineChart size={26} />}
             title="還沒有投資紀錄"
             description="先建立交易所或證券帳戶，接著用買入紀錄第一筆投資。"
-            action={<Button onClick={() => openTradeDialog("buy")}>買入第一筆</Button>}
+            action={<Button icon={<Plus size={22} />} label="買入第一筆" className="size-14" onClick={() => openTradeDialog("buy")} />}
           />
         ) : (
           <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-            <div>
-              <p className="text-sm font-semibold text-slate-700">持倉分類</p>
-            </div>
+            <p className="sr-only">持倉分類</p>
             <div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/80" role="tablist" aria-label="持倉類型">
               {positionFilterOptions.map((option) => (
                 <button
@@ -682,10 +682,12 @@ export default function InvestmentsPage() {
                   type="button"
                   role="tab"
                   aria-selected={positionFilter === option.value}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${positionFilter === option.value ? "bg-accent text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                  aria-label={`${option.label}（${option.count}）`}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${positionFilter === option.value ? "bg-accent text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
                   onClick={() => setPositionFilter(option.value)}
                 >
-                  {option.label} <span className={positionFilter === option.value ? "text-slate-300" : "text-slate-400"}>({option.count})</span>
+                  {option.value === "all" ? <Layers size={16} aria-hidden="true" /> : option.value === "spot" ? <LineChart size={16} aria-hidden="true" /> : <Zap size={16} aria-hidden="true" />}
+                  <span aria-hidden="true" className={`tabular-nums ${positionFilter === option.value ? "text-white/80" : "text-slate-400"}`}>{option.count}</span>
                 </button>
               ))}
             </div>
@@ -712,13 +714,13 @@ export default function InvestmentsPage() {
                           <p className="mt-0.5 truncate text-xs text-slate-400">{position.name || position.market}</p>
                           {position.instrument_type === "futures" && (
                             <Badge tone={position.direction === "short" ? "red" : "green"}>
-                              合約 · {position.direction === "short" ? "做空" : "做多"}
+                              <Zap size={12} aria-hidden="true" />{position.direction === "short" ? <TrendingDown size={13} aria-label="合約 · 做空" /> : <TrendingUp size={13} aria-label="合約 · 做多" />}
                             </Badge>
                           )}
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="font-bold text-slate-800">
-                            {position.instrument_type === "futures" ? "名目 " : ""}{money(position.market_value_twd)}
+                            {position.instrument_type === "futures" ? <span className="sr-only">名目 </span> : null}{money(position.market_value_twd)}
                           </p>
                           <p className={`mt-0.5 text-xs font-semibold ${position.profit_twd >= 0 ? "text-emerald-700" : "text-red-600"}`}>
                             {money(position.profit_twd)}
@@ -727,10 +729,10 @@ export default function InvestmentsPage() {
                         </div>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-                        <span>
-                          {position.instrument_type === "futures" ? "合約數量" : "持有"} {number(position.display_quantity ?? Math.abs(position.quantity), 8)}
+                        <span className="flex items-center gap-1 tabular-nums">
+                          <Coins size={13} aria-hidden="true" /><span className="sr-only">{position.instrument_type === "futures" ? "合約數量" : "持有"} </span>{number(position.display_quantity ?? Math.abs(position.quantity), 8)}
                         </span>
-                        <span className="flex items-center gap-1">查看細項 <ChevronDown size={14} className="transition group-open:rotate-180" /></span>
+                        <ChevronDown size={16} aria-label="查看細項" className="transition group-open:rotate-180" />
                       </div>
                     </div>
                   </div>
@@ -767,29 +769,25 @@ export default function InvestmentsPage() {
                     <p className="mt-1 text-xs text-slate-400">{position.price_date || "尚無行情"}</p>
                   </div>
                   {position.instrument_type === "futures" ? (
-                    <div className="col-span-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-                      名目價值只表示合約曝險，不會重複計入投資總市值。持倉由幣安同步管理。
-                    </div>
+                    <div className="sr-only">名目價值只表示合約曝險，不會重複計入投資總市值。持倉由幣安同步管理。</div>
                   ) : <div className="col-span-2 flex justify-end gap-2">
                     <Button
                       variant="secondary"
-                      className="h-11"
+                      icon={<Pencil size={18} />}
+                      label="調整持倉與成本"
                       onClick={() => openQuantityAdjustment(position)}
-                    >
-                      <Pencil size={15} /> 調整持倉與成本
-                    </Button>
+                    />
                     <Button
                       variant="danger"
-                      className="h-11"
+                      icon={<Trash2 size={18} />}
+                      label="刪除持倉"
                       onClick={() => {
                         if (window.confirm(`確定刪除 ${position.symbol}？這會從持倉列表移除。`)) {
                           deletePosition.mutate(position.id);
                         }
                       }}
                       disabled={deletePosition.isPending}
-                    >
-                      <Trash2 size={15} /> 刪除持倉
-                    </Button>
+                    />
                   </div>}
                 </div>
               </details>
@@ -821,7 +819,7 @@ export default function InvestmentsPage() {
                           <p className="mt-1 text-xs text-slate-400">{position.name || position.market}</p>
                           {position.instrument_type === "futures" && (
                             <Badge tone={position.direction === "short" ? "red" : "green"}>
-                              合約 · {position.direction === "short" ? "做空" : "做多"}
+                              <Zap size={12} aria-hidden="true" />{position.direction === "short" ? <TrendingDown size={13} aria-label="合約 · 做空" /> : <TrendingUp size={13} aria-label="合約 · 做多" />}
                             </Badge>
                           )}
                         </div>
@@ -986,27 +984,16 @@ export default function InvestmentsPage() {
               />
             </Field>
           </div>
-          <p className="rounded-xl bg-slate-100 px-3 py-2 text-xs leading-5 text-ink">
-            修改其中一個成本欄位，另一個會依持有數量自動換算。儲存後會立即重新計算損益。
-          </p>
+          <p className="sr-only">修改其中一個成本欄位，另一個會依持有數量自動換算。儲存後會立即重新計算損益。</p>
           {updatePosition.isError && (
             <p className="text-sm text-red-600">{(updatePosition.error as Error).message}</p>
           )}
           <div className="flex justify-end gap-3">
             <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setAdjustingPosition(null);
-                setAdjustQuantity("");
-                setAdjustAverageCost("");
-                setAdjustTotalCost("");
-              }}
-            >
-              取消
-            </Button>
-            <Button
               type="submit"
+              icon={<Check size={22} />}
+              label="儲存持倉與成本"
+              className="size-12"
               disabled={
                 updatePosition.isPending ||
                 !adjustQuantity ||
@@ -1014,9 +1001,7 @@ export default function InvestmentsPage() {
                 Number(adjustQuantity) < 0 ||
                 Number(adjustAverageCost) < 0
               }
-            >
-              儲存持倉與成本
-            </Button>
+            />
           </div>
         </form>
       </Dialog>
@@ -1029,12 +1014,14 @@ export default function InvestmentsPage() {
       >
         <form className="space-y-4" onSubmit={submitTrade}>
           {investmentAccounts.length === 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              請先到「帳戶」建立證券或加密貨幣帳戶。
+            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
+              <CircleAlert size={18} aria-hidden="true" />
+              <span className="sr-only">請先到「帳戶」建立證券或加密貨幣帳戶。</span>
+              <Link to="/accounts?quick=create" aria-label="建立帳戶" className="ml-auto grid size-9 place-items-center rounded-full bg-white"><Plus size={18} aria-hidden="true" /></Link>
             </div>
           )}
           <div className="flex justify-end">
-            <Button variant="ghost" className="h-8 px-2 text-xs" disabled={createTrade.isPending} onClick={() => openTradeDialog(tradeSide === "buy" ? "sell" : "buy")}>改成{tradeSide === "buy" ? "賣出" : "買入"}</Button>
+            <Button variant="ghost" icon={<ArrowLeftRight size={18} />} label={`改成${tradeSide === "buy" ? "賣出" : "買入"}`} disabled={createTrade.isPending} onClick={() => openTradeDialog(tradeSide === "buy" ? "sell" : "buy")} />
           </div>
 
           <div className="space-y-3">
@@ -1163,7 +1150,7 @@ export default function InvestmentsPage() {
           </div>
 
           <details className="group rounded-2xl border border-slate-200 px-4 py-3">
-            <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">其他設定（日期、手動價格）</summary>
+            <summary aria-label="其他設定（日期、手動價格）" className="cursor-pointer list-none text-slate-500"><Ellipsis size={20} aria-hidden="true" /></summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="交易日期">
                 <DateInput name="trade_date" defaultValue={taipeiDateInputValue()} required />

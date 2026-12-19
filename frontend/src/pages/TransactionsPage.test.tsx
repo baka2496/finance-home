@@ -94,7 +94,9 @@ it("keeps transaction type choices visible in the transfer dialog and switches b
 
   expect(await screen.findByRole("combobox", { name: "轉出帳戶" })).toBeTruthy();
   const typeChoices = screen.getByRole("group", { name: "交易類型" });
-  expect(within(typeChoices).getAllByRole("button").map((button) => button.textContent)).toEqual(["支出", "收入", "轉帳", "還款"]);
+  expect(within(typeChoices).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["支出", "收入", "轉帳", "還款"]);
+  // 2026-12-19: the four types are icons only.
+  expect(within(typeChoices).getAllByRole("button").map((button) => button.textContent)).toEqual(["", "", "", ""]);
   expect(within(typeChoices).getByRole("button", { name: "轉帳" }).getAttribute("aria-pressed")).toBe("true");
 
   await user.click(within(typeChoices).getByRole("button", { name: "收入" }));

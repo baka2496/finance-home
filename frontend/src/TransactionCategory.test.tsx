@@ -29,12 +29,12 @@ describe("transaction classification", () => {
     expect(vi.mocked(api)).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "儲存分類" }));
-    await screen.findByText("已儲存");
+    await screen.findByLabelText("已儲存");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "變更分類：早餐店（餐飲）" })).toBeTruthy();
     expect(JSON.parse(String(vi.mocked(api).mock.calls[0][1]?.body))).toMatchObject({ category_id: 1, create_rule: false });
     await user.click(screen.getByRole("button", { name: "復原此筆" }));
-    await screen.findByText("已復原");
+    await screen.findByLabelText("已復原");
     expect(JSON.parse(String(vi.mocked(api).mock.calls[1][1]?.body))).toMatchObject({ category_id: 3, create_rule: false });
     expect(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" })).toBeTruthy();
   });
@@ -43,7 +43,7 @@ describe("transaction classification", () => {
     await user.click(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" }));
     await user.selectOptions(screen.getByRole("combobox"), "1");
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.click(screen.getByRole("button", { name: "關閉" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(vi.mocked(api)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" }));
@@ -59,10 +59,10 @@ describe("transaction classification", () => {
     await user.click(screen.getByRole("checkbox"));
     expect(vi.mocked(api)).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "儲存分類" }));
-    await screen.findByText("已儲存");
+    await screen.findByLabelText("已儲存");
     expect(JSON.parse(String(vi.mocked(api).mock.calls[0][1]?.body))).toMatchObject({ category_id: 1, create_rule: true, rule_keyword: "早餐店" });
     await user.click(screen.getByRole("button", { name: "復原此筆" }));
-    await screen.findByText("已復原");
+    await screen.findByLabelText("已復原");
     expect(JSON.parse(String(vi.mocked(api).mock.calls[1][1]?.body))).toMatchObject({ category_id: 3, create_rule: false });
     await user.click(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" }));
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
@@ -80,7 +80,7 @@ describe("transaction classification", () => {
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: "變更分類：早餐店（未分類）" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "重試" }));
-    await screen.findByText("已儲存");
+    await screen.findByLabelText("已儲存");
     expect(vi.mocked(api)).toHaveBeenCalledTimes(2);
     expect(vi.mocked(api).mock.calls[1]).toEqual(vi.mocked(api).mock.calls[0]);
     expect(screen.getByRole("button", { name: "變更分類：早餐店（餐飲）" })).toBeTruthy();
