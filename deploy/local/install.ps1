@@ -22,7 +22,9 @@ $trigger = @(
   (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME),
   (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5))
 )
-$options = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+# Priority 4 is normal. Tasks default to 7 (below normal), which the backend
+# inherits: on a busy PC the start then took minutes instead of seconds.
+$options = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4 `
   -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
   -StartWhenAvailable -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $options -Force | Out-Null

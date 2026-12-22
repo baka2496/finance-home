@@ -109,16 +109,23 @@ describe("the backend on the home PC (Tailscale Funnel)", () => {
     expect(code).not.toContain("-WindowStyle Hidden");
     expect(code).toMatch(/-RepetitionInterval \(New-TimeSpan -Minutes 5\)/);
     expect(code).toContain("-MultipleInstances IgnoreNew");
+    // The default (7, below normal) starved the start and the backend on a busy PC.
+    expect(code).toContain("-Priority 4 ");
 
     const runner = read("run-backend.ps1");
     expect(runner).toMatch(/while \(\$true\)[\s\S]*WaitForExit\(\)/);
-    // WMI hung for 4 minutes on a busy PC, so a normal start must not need it.
-    expect(runner).toMatch(/if \(\$listening\.Port -contains 8000\) \{\s*Get-NetTCPConnection/);
+    // Slow on a busy PC, so a normal start must not need this lookup.
+    expect(runner).toMatch(/-notcontains 8000\) \{ return \}\s*Get-NetTCPConnection/);
     // A failed start is logged and tried again; it must not end the watcher.
     expect(runner).toMatch(/while \(\$true\) \{\s*try \{[\s\S]*\} catch \{[\s\S]*Start-Sleep -Seconds 10\s*\}\s*$/);
-    // 2026-12-23: stopping the task left the old watcher alive next to the new one.
-    // The old one has to go first, or it restarts the backend it sees disappear.
-    expect(runner).toMatch(/Stop-Process -Id \$savedId -Force[\s\S]*Out-File -Encoding ascii \$PidFile[\s\S]*GetActiveTcpListeners/);
+    // 2026-12-23: stopping the task left the old watcher alive next to the new one,
+    // and once a backend that was still starting, which blocked the new one's logs.
+    // The old watcher goes first, or it restarts the backend it sees disappear.
+    expect(runner).toMatch(
+      /Stop-SavedProcess \$WatcherFile "watcher"\s*Save-Process \(Get-Process -Id \$PID\) \$WatcherFile\s*Stop-SavedProcess \$BackendFile "backend"[\s\S]*while \(\$true\)/,
+    );
+    expect(runner).toMatch(/while \(\$true\) \{\s*try \{\s*Clear-Port/);
+    expect(runner).toMatch(/Save-Process \$process \$BackendFile\s*\$process\.WaitForExit\(\)/);
     // Keep the stopped run's log, or the reason it stopped is lost.
     expect(runner).toContain('Move-Item -Force $log "$log.previous"');
   });
