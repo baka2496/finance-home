@@ -339,14 +339,6 @@ app = FastAPI(
     description="本機單人使用的資產與現金流分析 API",
     lifespan=lifespan,
 )
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=DEFAULT_ALLOWED_ORIGINS + configured_origins,
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 @app.middleware("http")
 async def protect_cloud_api(request: Request, call_next):
@@ -366,6 +358,18 @@ async def protect_cloud_api(request: Request, call_next):
         if not valid_auth_token(token):
             return JSONResponse({"detail": "登入已失效，請重新登入"}, status_code=401)
     return await call_next(request)
+
+
+# Added after the login check so it wraps it (the last one added runs first).
+# Otherwise a 401 has no CORS headers, the browser hides it from the website,
+# and an expired login looks like "cannot reach the server".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=DEFAULT_ALLOWED_ORIGINS + configured_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 DB = Annotated[Session, Depends(get_db)]
 

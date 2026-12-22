@@ -98,6 +98,27 @@ describe("the backend on the home PC (Tailscale Funnel)", () => {
     expect(install).toContain("funnel --bg --https=443 http://127.0.0.1:8000");
     expect(install).toContain("-AtLogOn");
   });
+
+  it("restarts the backend by itself, even when the watcher was closed", () => {
+    // 2026-12-22: the site was down for hours. The watcher ran in a hidden
+    // PowerShell window, died with that window, and nobody restarted uvicorn.
+    const install = read("install.ps1");
+    const code = install.split(/\r?\n/).filter((line) => !line.trim().startsWith("#")).join("\n");
+    expect(code).toContain("conhost.exe");
+    expect(code).toContain("--headless powershell.exe");
+    expect(code).not.toContain("-WindowStyle Hidden");
+    expect(code).toMatch(/-RepetitionInterval \(New-TimeSpan -Minutes 5\)/);
+    expect(code).toContain("-MultipleInstances IgnoreNew");
+
+    const runner = read("run-backend.ps1");
+    expect(runner).toMatch(/while \(\$true\)[\s\S]*WaitForExit\(\)/);
+    // WMI hung for 4 minutes on a busy PC, so a normal start must not need it.
+    expect(runner).toMatch(/if \(\$listening\.Port -contains 8000\) \{\s*Get-NetTCPConnection/);
+    // A failed start is logged and tried again; it must not end the watcher.
+    expect(runner).toMatch(/while \(\$true\) \{\s*try \{[\s\S]*\} catch \{[\s\S]*Start-Sleep -Seconds 10\s*\}\s*$/);
+    // Keep the stopped run's log, or the reason it stopped is lost.
+    expect(runner).toContain('Move-Item -Force $log "$log.previous"');
+  });
 });
 
 describe("the Oracle VM grabber", () => {
