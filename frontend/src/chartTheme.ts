@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-// Shared chart colors. Light mode is "A 清透卡片" (indigo main series, soft lavender
+// Shared chart colors. Light mode is "A 清透卡片" (indigo main series, grey-lavender
 // comparison, friendly category tints); dark mode is "C 深色高級" (champagne gold).
 const light = {
   ink: "#5b6cf0",
-  muted: "#d3d7f6",
+  muted: "#868db3", // the expense bars: at least 3:1 on the card (was #d3d7f6, 1.4:1)
   accent: "#1a7f4b",
   danger: "#d4553f",
   grid: "#ececf0",
@@ -22,7 +22,7 @@ const light = {
 
 const dark: typeof light = {
   ink: "#d9bf8c",
-  muted: "#4a453e",
+  muted: "#7d7568",
   accent: "#9fd3a8",
   danger: "#f08a74",
   grid: "#2a2825",

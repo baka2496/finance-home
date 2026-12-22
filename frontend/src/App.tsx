@@ -119,7 +119,7 @@ function CurrentPageIcon() {
   const item = [...primaryNavigation, ...secondaryNavigation].find(({ to }) => to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
   if (!item) return null;
   const Icon = item.icon;
-  return <span className="grid size-8 place-items-center rounded-xl bg-accent-soft text-accent" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
+  return <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent max-[359px]:hidden" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
 }
 
 function useShowGlobalOwnerFilter() {
@@ -134,7 +134,7 @@ function GlobalOwnerSelect({ compact = false }: { compact?: boolean }) {
     <label className={cn("flex items-center gap-2", compact ? "text-xs" : "text-sm")}>
       <span className="sr-only">目前查看</span>
       <Select
-        className={cn(compact ? "h-10 w-24" : "h-10 w-32")}
+        className={cn(compact ? "h-11 w-20 gap-1" : "h-11 w-32")}
         value={ownerFilter}
         onChange={(event) => setOwnerFilter(event.target.value)}
       >
@@ -380,7 +380,7 @@ function LoginScreen() {
 
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10">
-      <div className="absolute inset-0 bg-[url('/finance-home-cover.png?v=2')] bg-cover bg-center opacity-25" />
+      <div className="absolute inset-0 bg-[url('/finance-home-cover.webp')] bg-cover bg-center opacity-25" />
       <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/55 to-canvas" />
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-7 shadow-2xl backdrop-blur sm:p-9">
         <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />
@@ -631,9 +631,9 @@ function FinanceApp({ session }: { session: AuthStatus }) {
         onMobileClose={() => setMobileOpen(false)}
       />
       <div className={cn("transition-all duration-300", compact ? "lg:pl-[86px]" : "lg:pl-[250px]")}>
-        <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2.5 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
+        <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
           <button
-            className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-700"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"
             onClick={() => setMobileOpen(true)}
             aria-label="開啟導覽選單"
           >

@@ -72,7 +72,7 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
       {summary && (
         <div className="-ml-1 mt-2 h-40" role="img" aria-label={`淨資產走勢，近 ${label}從 ${money(summary.first.net_worth)} 到 ${money(summary.last.net_worth)}`}>
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 16 }} accessibilityLayer={false}>
+            <AreaChart data={points} margin={{ top: 16, right: 4, bottom: 0, left: 16 }} accessibilityLayer={false}>
               <defs>
                 <linearGradient id="heroTrendFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={theme.ink} stopOpacity={0.18} />
@@ -91,7 +91,7 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
                 axisLine={false}
                 tick={{ fontSize: 11 }}
               />
-              <YAxis orientation="right" domain={valueDomain(points.map((point) => point.net_worth))} tickCount={3} tickFormatter={compactAmount} tickLine={false} axisLine={false} width={46} tick={{ fontSize: 11 }} />
+              <YAxis orientation="right" domain={valueDomain(points.map((point) => point.net_worth))} tickCount={3} tickFormatter={compactAmount} tickLine={false} axisLine={false} width={46} tick={{ fontSize: 11, dy: -7 }} />
               <Tooltip content={<TrendTooltip />} cursor={{ stroke: theme.muted, strokeDasharray: "3 3" }} />
               <Area type="linear" dataKey="net_worth" stroke={theme.ink} strokeWidth={1.8} fill="url(#heroTrendFill)" isAnimationActive={false} activeDot={{ r: 4 }} />
             </AreaChart>

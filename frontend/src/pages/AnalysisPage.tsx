@@ -37,7 +37,7 @@ import { invalidateFinanceData } from "../appQueries";
 import { taipeiMonthInputValue } from "../date";
 import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
-import { Amount, Badge, Button, Card, Dialog, EmptyState, Field, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
+import { Amount, Badge, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
 import { useChartTheme } from "../chartTheme";
 import { useCategoryColors } from "../categoryIcons";
 
@@ -338,7 +338,7 @@ export default function AnalysisPage() {
                 </label>
                 {/* On phones the donut's centre already shows this total. */}
                 <div className="hidden rounded-xl bg-slate-50 px-4 py-2.5 sm:block sm:min-w-32 sm:text-right">
-                  <p className="sr-only">當月總支出</p>
+                  <p className="text-xs text-slate-500">當月總支出</p>
                   {spending.isPending
                     ? <Skeleton className="mt-1 h-6 w-24 sm:ml-auto" />
                     : <p className="mt-0.5 font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(totalExpense)} /> : "—"}</p>}
@@ -393,8 +393,8 @@ export default function AnalysisPage() {
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-                      <p className="sr-only">總消費</p>
-                      <p className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-800"><Amount value={money(totalExpense)} /></p>
+                      <p className="text-xs text-slate-500">總消費</p>
+                      <p className="font-display text-xl font-semibold tracking-tight text-slate-800"><Amount value={money(totalExpense)} /></p>
                     </div>
                   </div>
                   {/* Room for the tap-to-see tooltip, kept small so the list follows the donut closely. */}
@@ -439,7 +439,7 @@ export default function AnalysisPage() {
               <div className="shrink-0 rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
               <h2 className="sr-only">每月固定花費</h2>
               <div className="min-w-0 flex-1">
-                <p className="sr-only">預估每月固定支出</p>
+                <p className="truncate text-xs text-slate-500"><span aria-hidden="true">每月固定花費</span><span className="sr-only">預估每月固定支出</span></p>
                 <p className="truncate font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(spending.data.estimated_recurring_total || 0)} /> : "—"}</p>
               </div>
               <Button variant="secondary" icon={<EyeOff size={19} />} label={`已忽略／停用${ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}`} badge={ignoredRecurring.data?.length || undefined} onClick={() => setIgnoredRecurringOpen(true)} />
@@ -701,6 +701,7 @@ export default function AnalysisPage() {
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
                 <h2 className="sr-only">現金流趨勢</h2>
+                <ChartLegend className="ml-auto" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
               </div>
               <div className="mt-5 h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">

@@ -41,15 +41,19 @@ export default {
           100: "#f0f0f3",
           200: "#e5e5ea",
           300: "#d1d1d6",
-          400: "#aeaeb2",
-          500: "#86868b",
-          600: "#6e6e73",
+          // 400-600 are text greys: every one is at least 4.5:1 on white, the canvas and slate-100
+          // (2026-12-22: 400 was #aeaeb2, 2.2:1, too faint to read). Checked in readability.test.
+          400: "#6b6b71",
+          500: "#5f5f65",
+          600: "#525257",
           700: "#48484a",
           800: "#2c2c2e",
           900: "#1d1d1f",
           950: "#111111",
         },
       },
+      // Indigo words need the deeper shade to reach 4.5:1; fills and rings keep #5b6cf0.
+      textColor: { accent: "#4453d6" },
       borderRadius: {
         xl: "0.875rem",
         "2xl": "1.25rem",
