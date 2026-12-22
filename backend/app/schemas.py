@@ -2,13 +2,23 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AuthLogin(BaseModel):
     password: str = Field(min_length=1, max_length=200)
+
+
+class PasskeyAnswer(BaseModel):
+    """What the browser's passkey dialog returned, checked in passkeys.py."""
+
+    credential: dict[str, Any]
+
+
+class PasskeyRegistration(PasskeyAnswer):
+    name: str = Field(default="", max_length=40)
 
 
 class ORMModel(BaseModel):

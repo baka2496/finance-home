@@ -16,6 +16,7 @@ import {
   PieChart,
   Plus,
   RefreshCw,
+  ScanFace,
   Settings,
   WalletCards,
   X,
@@ -38,6 +39,16 @@ import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
 import { pendingTransactions, usePendingTransactions, usePendingUpload } from "./offlineQueue";
 import { clearOfflineReference, readOfflineReference, saveOfflineReference } from "./offlineReference";
 import OfflineScreen from "./OfflineScreen";
+import {
+  askPasskeyQuestion,
+  forgetPasskeyHere,
+  isStale,
+  logInWithPasskey,
+  type PasskeyQuestion,
+  passkeysSupported,
+  usedPasskeyHere,
+  wasCancelled,
+} from "./passkey";
 import PendingUploads from "./PendingUploads";
 import { unfinishedDraftKind } from "./QuickTransactionForm";
 import type { Account, Category } from "./types";
@@ -379,6 +390,53 @@ function LoginScreen() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [serverStatus, setServerStatus] = useState<"waking" | "ready" | "error">("waking");
+  // Asked for in advance: iPhones only open Face ID straight from the tap.
+  const [question, setQuestion] = useState<PasskeyQuestion | null>(null);
+  const [faceFirst] = useState(() => passkeysSupported() && usedPasskeyHere());
+  const [faceKnown, setFaceKnown] = useState(faceFirst);
+  const [facePending, setFacePending] = useState(false);
+
+  useEffect(() => {
+    if (!passkeysSupported()) return;
+    const controller = new AbortController();
+    let asked = 0;
+    const ask = () => {
+      if (document.visibilityState === "hidden" || Date.now() - asked < 4 * 60_000) return;
+      asked = Date.now();
+      askPasskeyQuestion(controller.signal).then((next) => {
+        setQuestion(next);
+        setFaceKnown(Boolean(next));
+        if (!next) forgetPasskeyHere();
+      }).catch(() => { asked = 0; });
+    };
+    ask();
+    const timer = setInterval(ask, 30_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  }, []);
+
+  async function submitFace() {
+    setFacePending(true);
+    setError("");
+    try {
+      const current = question && !isStale(question) ? question : await askPasskeyQuestion();
+      if (!current) throw new Error("還沒有啟用 Face ID，請先用密碼登入");
+      setAuthToken(await logInWithPasskey(current));
+    } catch (cause) {
+      if (wasCancelled(cause)) return;
+      // An iPhone and an iPad can share one passkey; logging in on one uses up the
+      // question waiting on the other. So a refused question is never tried again.
+      setQuestion(null);
+      askPasskeyQuestion().then(setQuestion).catch(() => undefined);
+      setError(cause instanceof Error && !(cause instanceof DOMException) ? cause.message : "這台裝置無法使用 Face ID，請改用密碼");
+    } finally {
+      setFacePending(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -451,6 +509,10 @@ function LoginScreen() {
           </span>
         </div>
         {waiting > 0 && <p className="mt-3 text-center text-sm text-slate-500">待上傳 {waiting}<span className="sr-only"> 筆，登入後會自動上傳</span></p>}
+        {faceKnown && (
+          <Button className="mx-auto mt-7 flex size-20" disabled={facePending || pending} busy={facePending}
+            icon={<ScanFace size={40} strokeWidth={1.6} />} label="用 Face ID 登入" onClick={() => void submitFace()} />
+        )}
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
             <span className="sr-only">登入密碼</span>
@@ -462,13 +524,14 @@ function LoginScreen() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••"
-                autoFocus
+                autoComplete="current-password"
+                autoFocus={!faceFirst}
                 required
               />
             </div>
           </label>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-          <Button className="mx-auto flex size-14" type="submit" disabled={pending} busy={pending}
+          <Button className="mx-auto flex size-14" type="submit" variant={faceKnown ? "secondary" : "primary"} disabled={pending || facePending} busy={pending}
             icon={pending ? <RefreshCw size={22} className="animate-spin" /> : <ArrowRight size={24} />}
             label={pending
               ? serverStatus === "waking"

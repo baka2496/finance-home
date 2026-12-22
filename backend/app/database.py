@@ -6,6 +6,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import (
+    DDL,
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -17,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    event,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
@@ -369,6 +372,31 @@ class ValuationSnapshot(Base, TimestampMixin):
     assets: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     liabilities: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     net_worth: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+
+
+class Passkey(Base, TimestampMixin):
+    """A device that may log in with Face ID or similar. Holds no secret."""
+
+    __tablename__ = "passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    credential_id: Mapped[str] = mapped_column(String(1400), unique=True)
+    public_key: Mapped[str] = mapped_column(Text)
+    sign_count: Mapped[int] = mapped_column(BigInteger, default=0)
+    rp_id: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(40))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_challenge_ms: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+# Supabase also offers tables through its own web interface. Whoever could add a row
+# here could log in, so that way in is shut in the same step that creates the table.
+# The app itself owns the table and is not affected.
+event.listen(
+    Passkey.__table__,
+    "after_create",
+    DDL("ALTER TABLE passkeys ENABLE ROW LEVEL SECURITY").execute_if(dialect="postgresql"),
+)
 
 
 class AppSetting(Base, TimestampMixin):
