@@ -104,3 +104,25 @@ def test_local_mode_remains_available_without_login(monkeypatch: pytest.MonkeyPa
         "session_expires_at": None,
         "data_location": "local",
     }
+
+
+def test_website_can_read_a_refused_login(monkeypatch: pytest.MonkeyPatch):
+    """Without CORS headers a browser reports a 401 as "cannot reach the server"."""
+    configure_hosted_auth(monkeypatch)
+    client = TestClient(main_module.app)
+    origin = main_module.DEFAULT_ALLOWED_ORIGINS[0]
+
+    refused = client.get(
+        "/api/accounts", headers={"Origin": origin, "Authorization": "Bearer expired"}
+    )
+    assert refused.status_code == 401
+    assert refused.headers["access-control-allow-origin"] == origin
+
+    stranger = client.get("/api/accounts", headers={"Origin": "https://example.com"})
+    assert stranger.status_code == 401
+    assert "access-control-allow-origin" not in stranger.headers
+
+    monkeypatch.setattr(main_module, "FINANCE_APP_PASSWORD", "")
+    unconfigured = client.get("/api/accounts", headers={"Origin": origin})
+    assert unconfigured.status_code == 503
+    assert unconfigured.headers["access-control-allow-origin"] == origin
