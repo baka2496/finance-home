@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.app.json && vite build",
+    "dev": "vite --config vite.config.ts",
+    "build": "tsc --noEmit -p tsconfig.app.json && vite build --config vite.config.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "deploy": "cd .. && netlify deploy --prod --site cca70148-bd53-45bd-adff-f048f2cd24cf --dir frontend/dist --functions frontend/netlify/functions && cd frontend && node scripts/verify-deploy.mjs",

@@ -54,6 +54,19 @@ export class ApiError extends Error {
   }
 }
 
+/** The server could not be reached at all (no network, computer off). Still a TypeError, like fetch's own. */
+export class NetworkError extends TypeError {}
+
+/** Whether the saved login has not run out yet, judged on the phone. The server still checks every request. */
+export function savedLoginStillValid(now = Date.now()) {
+  try {
+    const payload = getAuthToken().split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+    return Number(JSON.parse(atob(payload)).exp) * 1000 > now;
+  } catch {
+    return false;
+  }
+}
+
 async function apiResponse(
   path: string,
   options: RequestInit = {},
@@ -64,7 +77,12 @@ async function apiResponse(
   }
   const token = getAuthToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch (cause) {
+    throw cause instanceof TypeError ? new NetworkError("連不上伺服器，請確認網路後再試一次") : cause;
+  }
   if (!response.ok) {
     let message = `操作失敗（${response.status}）`;
     try {

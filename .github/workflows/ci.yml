@@ -51,3 +51,5 @@ jobs:
         run: npx tsc -p netlify/tsconfig.json
       - name: Build
         run: npm run build
+      - name: Check that the app can open without a network
+        run: grep -q '"/assets/index-' dist/sw.js

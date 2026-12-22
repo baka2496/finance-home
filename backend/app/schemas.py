@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AuthLogin(BaseModel):
@@ -55,6 +55,16 @@ class TransactionCreate(BaseModel):
     transaction_kind: str | None = None
     category_id: int | None = None
     note: str | None = None
+    # One id per entry, made on the phone: a repeated upload returns the entry already saved.
+    client_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    # The person confirmed that an identical entry (same day, account, amount, text) is a second purchase.
+    allow_duplicate: bool = False
+
+    @model_validator(mode="after")
+    def duplicate_needs_id(self):
+        if self.allow_duplicate and not self.client_id:
+            raise ValueError("allow_duplicate 需要 client_id")
+        return self
 
 
 class TransactionUpdate(BaseModel):

@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -100,7 +101,10 @@ class Category(Base, TimestampMixin):
 
 class Transaction(Base, TimestampMixin):
     __tablename__ = "transactions"
-    __table_args__ = (UniqueConstraint("fingerprint", name="uq_transaction_fingerprint"),)
+    __table_args__ = (
+        UniqueConstraint("fingerprint", name="uq_transaction_fingerprint"),
+        Index("uq_transaction_client_id", "client_id", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
@@ -121,6 +125,8 @@ class Transaction(Base, TimestampMixin):
     original_date: Mapped[date | None] = mapped_column(Date)
     original_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
     original_description: Mapped[str | None] = mapped_column(String(300))
+    # Made on the phone for each entry, so uploading the same one again never records it twice.
+    client_id: Mapped[str | None] = mapped_column(String(64))
 
     account: Mapped["Account"] = relationship(back_populates="transactions")
     category: Mapped["Category | None"] = relationship()
