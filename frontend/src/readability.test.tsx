@@ -120,6 +120,8 @@ describe("small things", () => {
   });
 
   it("phone top-bar buttons are 44px", () => {
+    // 2026-12-23: the dark shadow used to wipe out the ring, leaving round buttons without an edge.
+    expect(css).toMatch(/\.dark \.shadow-soft,\s*\.dark \.shadow-card \{\s*box-shadow: var\(--tw-ring-offset-shadow[^;]*var\(--tw-ring-shadow/);
     expect(css).toMatch(/\.page-actions \[data-icon-button="true"\] \{\s*width: 2\.75rem;[^\n]*\s*height: 2\.75rem;/);
     expect(readFileSync(join(srcDir, "App.tsx"), "utf8")).toMatch(/size-11[^"]*"\s*onClick=\{\(\) => setMobileOpen\(true\)\}/);
   });
