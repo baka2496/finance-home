@@ -57,9 +57,14 @@ export function Amount({ value, className }: { value: string; className?: string
   );
 }
 
-/** One headline number as a small white tile: tinted icon, grey label, large figure, quiet note. */
+/**
+ * One headline number as a small white tile: tinted icon, its name, large figure, quiet note.
+ * Buttons are icons only, but a number always shows its name (2026-12-22: "29,095" beside a pig said nothing).
+ * Pass a 2-5 character `caption` when the full `label` is long; screen readers still get the full one.
+ */
 export function Figure({
   label,
+  caption,
   value,
   subtext,
   tone = "ink",
@@ -69,6 +74,7 @@ export function Figure({
   className,
 }: {
   label: string;
+  caption?: string;
   value: ReactNode;
   subtext?: ReactNode;
   tone?: "ink" | "positive" | "negative";
@@ -79,12 +85,13 @@ export function Figure({
   className?: string;
 }) {
   const tones = { ink: "text-ink", positive: "text-emerald-700", negative: "text-red-600" };
+  const name = caption ? <><span aria-hidden="true">{caption}</span><span className="sr-only">{label}</span></> : label;
   if (layout === "row" && icon) {
     return (
       <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-soft sm:p-5", className)} data-figure-layout="row">
         <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
         <div className="min-w-0 flex-1">
-          <p className="sr-only">{label}</p>
+          <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
           <p className={cn("truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
           {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
         </div>
@@ -93,11 +100,24 @@ export function Figure({
   }
   return (
     <div className={cn("card-surface min-w-0 rounded-2xl bg-white p-4 shadow-soft sm:p-5", className)}>
-      {icon && <span className={cn("mb-3 grid size-8 place-items-center rounded-[10px]", figureIconTones[iconTone])}>{icon}</span>}
-      <p className={icon ? "sr-only" : "text-xs text-slate-500 sm:text-[13px]"}>{label}</p>
+      <div className={cn("flex min-w-0 items-center gap-2", icon ? "mb-2" : undefined)}>
+        {icon && <span className={cn("grid size-8 shrink-0 place-items-center rounded-[10px]", figureIconTones[iconTone])}>{icon}</span>}
+        <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
+      </div>
       <p className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
       {subtext && <p className="mt-1 truncate text-xs text-slate-400">{subtext}</p>}
     </div>
+  );
+}
+
+/** Coloured dots with the name of each line or bar in a chart. */
+export function ChartLegend({ items, className }: { items: { name: string; color: string }[]; className?: string }) {
+  return (
+    <ul className={cn("flex flex-wrap gap-3 text-xs text-slate-500", className)} aria-label="圖例">
+      {items.map((item) => (
+        <li key={item.name} className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: item.color }} />{item.name}</li>
+      ))}
+    </ul>
   );
 }
 

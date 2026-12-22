@@ -41,7 +41,7 @@ import type { Dashboard, Transaction } from "../types";
 import { useChartTheme } from "../chartTheme";
 import NetWorthTrendChart from "../NetWorthTrendChart";
 import { compactAmount, longDate, shortDate, withTime } from "../netWorthTrend";
-import { Amount, Badge, Button, Card, EmptyState, Figure, FigureRow, PageHeader, money, number } from "../ui";
+import { Amount, Badge, Button, Card, ChartLegend, EmptyState, Figure, FigureRow, PageHeader, money, number } from "../ui";
 
 const accountLabels: Record<string, string> = {
   bank: "銀行存款",
@@ -175,8 +175,8 @@ export default function DashboardPage() {
       ) : (
         <>
           <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-            <Card aria-label="淨資產" className="overflow-hidden p-5 pb-3 sm:p-6 sm:pb-3">
-              <p className="text-slate-400"><Landmark size={18} aria-hidden="true" /><span className="sr-only">淨資產</span></p>
+            <Card aria-label="淨資產" className="flex flex-col justify-center overflow-hidden p-5 pb-3 sm:p-6 sm:pb-3">
+              <p className="flex items-center gap-2 text-sm text-slate-500"><Landmark size={18} aria-hidden="true" />淨資產</p>
               <p className="mt-1 font-display text-[40px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-5xl"><Amount value={money(data.net_worth)} /></p>
               <NetWorthTrendChart trend={data.net_worth_trend} />
             </Card>
@@ -189,7 +189,7 @@ export default function DashboardPage() {
                 iconTone="accent"
                 label="本月儲蓄"
                 value={money(data.month_savings)}
-                subtext={data.savings_rate === null ? undefined : <><span className="sr-only">儲蓄率 </span>{number(data.savings_rate, 1)}%</>}
+                subtext={data.savings_rate === null ? undefined : `儲蓄率 ${number(data.savings_rate, 1)}%`}
               />
               <Figure icon={<CreditCard size={17} />} iconTone="slate" label="總負債" value={money(data.liabilities)} />
             </FigureRow>
@@ -199,6 +199,7 @@ export default function DashboardPage() {
             <Card className="p-5 sm:p-6">
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-slate-400"><BarChart3 size={20} aria-hidden="true" /><span className="sr-only">近六個月現金流</span></h2>
+                <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
                 <Badge tone={saved ? "green" : "red"}>
                   {saved ? <TrendingUp size={16} aria-label="本月有結餘" /> : <TrendingDown size={16} aria-label="本月支出較高" />}
                 </Badge>
@@ -224,11 +225,7 @@ export default function DashboardPage() {
             <Card className="p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <h2 className="text-slate-400"><LineChart size={20} aria-hidden="true" /><span className="sr-only">資產走勢圖</span></h2>
-                <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                  <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.ink }} />總資產</span>
-                  <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.accent }} />淨資產</span>
-                  <span className="flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: chartTheme.danger }} />總負債</span>
-                </div>
+                <ChartLegend items={[{ name: "總資產", color: chartTheme.ink }, { name: "淨資產", color: chartTheme.accent }, { name: "總負債", color: chartTheme.danger }]} />
               </div>
               {data.net_worth_trend.length ? (
                 <div className="mt-5 h-[280px]">

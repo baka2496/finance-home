@@ -590,7 +590,7 @@ export default function InvestmentsPage() {
         eyebrow="投資"
         title="投資持倉"
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1.5 lg:gap-2">
             <Button variant="secondary" icon={<RefreshCw size={19} className={refresh.isPending ? "animate-spin" : ""} />} label="更新行情" onClick={() => refresh.mutate()} disabled={refresh.isPending} />
             <Button variant="secondary" icon={<MarkedIcon icon={<LineChart size={19} />} mark="minus" />} label="賣出" onClick={() => openTradeDialog("sell")} disabled={!sellPositions.length} />
             <Button icon={<MarkedIcon icon={<LineChart size={19} />} mark="plus" />} label="買入" onClick={() => openTradeDialog("buy")} />
@@ -647,15 +647,17 @@ export default function InvestmentsPage() {
           icon={<LineChart size={18} />}
           iconTone="accent"
           label="現貨與股票市值（折合 TWD）"
+          caption="市值"
           value={money(totalValue)}
           subtext={<><Layers size={12} className="mr-1 inline" aria-hidden="true" />{positions.data?.length || 0}{totals.futures ? <> · <Zap size={12} className="mx-0.5 inline" aria-hidden="true" />{totals.futures}</> : null}<span className="sr-only"> 項持倉</span></>}
         />
-        <Figure layout="row" icon={<Coins size={18} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" value={money(totalCost)} />
+        <Figure layout="row" icon={<Coins size={18} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" caption="成本" value={money(totalCost)} />
         <Figure
           layout="row"
           icon={totalProfit >= 0 ? <TrendingUp size={18} /> : <TrendingDown size={18} />}
           iconTone={totalProfit >= 0 ? "green" : "red"}
           label="未實現損益（折合 TWD）"
+          caption="未實現損益"
           value={money(totalProfit)}
           tone={totalProfit >= 0 ? "positive" : "negative"}
           subtext={totals.futures
@@ -690,7 +692,7 @@ export default function InvestmentsPage() {
                   onClick={() => setPositionFilter(option.value)}
                 >
                   {option.value === "all" ? <Layers size={16} aria-hidden="true" /> : option.value === "spot" ? <LineChart size={16} aria-hidden="true" /> : <Zap size={16} aria-hidden="true" />}
-                  <span aria-hidden="true" className={`tabular-nums ${positionFilter === option.value ? "text-white/80" : "text-slate-400"}`}>{option.count}</span>
+                  <span aria-hidden="true" className={`tabular-nums ${positionFilter === option.value ? "" : "text-slate-400"}`}>{option.count}</span>
                 </button>
               ))}
             </div>
@@ -842,7 +844,7 @@ export default function InvestmentsPage() {
                         {position.instrument_type === "futures" ? "進場價" : "每單位成本"} {money(position.average_cost, position.currency)}
                       </p>
                       {position.instrument_type !== "futures" && (position.cost_status === "estimated" || position.cost_status === "missing") && (
-                        <p className="mt-1 text-xs font-medium text-amber-600">成本待確認</p>
+                        <p className="mt-1 text-xs font-medium text-amber-700">成本待確認</p>
                       )}
                     </td>
                     <td className="px-4 py-4 text-right">
@@ -859,7 +861,7 @@ export default function InvestmentsPage() {
                         {money(position.profit_twd)}
                       </p>
                       {position.instrument_type !== "futures" && position.profit_pct !== undefined && (
-                        <p className={`mt-1 inline-flex items-center gap-1 text-xs ${position.profit_twd >= 0 ? "text-emerald-600" : "text-red-500"}`}>
+                        <p className={`mt-1 inline-flex items-center gap-1 text-xs ${position.profit_twd >= 0 ? "text-emerald-600" : "text-red-600"}`}>
                           {position.profit_twd >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
                           {number(position.profit_pct, 2)}%
                         </p>
@@ -1072,7 +1074,7 @@ export default function InvestmentsPage() {
                     </option>
                   ))}
                 </Select>
-                {sellPositions.length === 0 && <p className="text-xs text-amber-600">目前沒有可賣出的持倉。</p>}
+                {sellPositions.length === 0 && <p className="text-xs text-amber-700">目前沒有可賣出的持倉。</p>}
                 {selectedSellPosition && (
                   <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
                     目前持有 {number(selectedSellPosition.quantity, 8)}，平均成本 {money(selectedSellPosition.average_cost, selectedSellPosition.currency)}

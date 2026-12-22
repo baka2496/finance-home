@@ -477,7 +477,7 @@ export default function AccountsPage() {
         eyebrow="帳戶"
         title="帳戶與餘額"
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1.5 lg:gap-2">
             <Button icon={<MarkedIcon icon={<Wallet size={19} />} mark="plus" />} label="新增帳戶" onClick={openCreateDialog} />
           </div>
         }
@@ -1010,7 +1010,7 @@ function AccountGroup({
                       <div className="rounded-xl bg-slate-100 px-3 py-2.5">
                         <p className="flex items-center gap-1 text-[11px] font-medium tabular-nums text-ink">
                           <ReceiptText size={13} aria-hidden="true" />
-                          <span className="sr-only">{cycle.current_bill ? "本期剩餘應繳" : cycle.last_paid_bill ? "最近帳單" : "正式帳單"}</span>
+                          <span className="truncate">{cycle.current_bill ? "本期應繳" : cycle.last_paid_bill ? "最近帳單" : "正式帳單"}</span>
                           {cycle.current_bill ? cycle.current_bill.due_date.slice(5).replace("-", "/") : cycle.last_paid_bill ? cycle.last_paid_bill.due_date.slice(5).replace("-", "/") : ""}
                         </p>
                         <p className="mt-1 truncate text-sm font-bold text-ink">
@@ -1020,7 +1020,7 @@ function AccountGroup({
                         </p>
                       </div>
                       <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                        <p className="text-slate-500"><Hourglass size={13} aria-label={cycle.cycle_boundary_known ? "未出帳欠款" : "待核對欠款"} /></p>
+                        <p className="flex items-center gap-1 text-[11px] font-medium text-slate-500"><Hourglass size={13} aria-hidden="true" /><span className="truncate">{cycle.cycle_boundary_known ? "未出帳欠款" : "待核對欠款"}</span></p>
                         <p className="mt-1 truncate text-sm font-bold text-slate-800">
                           {money(cycle.unbilled.amount, cycle.currency)}
                         </p>
