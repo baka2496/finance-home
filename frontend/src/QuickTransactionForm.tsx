@@ -2,7 +2,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { Check, CircleAlert, Eraser, Plus, WalletCards } from "lucide-react";
-import type { Account, Category } from "./types";
+import type { Category } from "./types";
+import type { AccountChoice } from "./offlineReference";
 import { currencyOptions } from "./currencies";
 import { taipeiDateInputValue } from "./date";
 import { CategoryBadge, categoryColors } from "./categoryIcons";
@@ -14,6 +15,12 @@ const legacyRecentKey = (owner: string) => `finance.recent-transaction-account.$
 const draftKey = (owner: string, kind: string) => `finance.quick-draft.${owner}.${kind}`;
 export function clearQuickDraft(owner: string, kind: string) {
   try { sessionStorage.removeItem(draftKey(owner, kind)); } catch { /* unavailable */ }
+}
+/** The type (expense/income) of an entry someone started typing but has not saved, if any. */
+export function unfinishedDraftKind(owner: string) {
+  try {
+    return (["expense", "income"] as const).find((kind) => JSON.parse(sessionStorage.getItem(draftKey(owner, kind)) || "{}").amount);
+  } catch { return undefined; }
 }
 export function readRememberedTransactionAccount(owner: string, kind: string) {
   try { return localStorage.getItem(recentKey(owner, kind)) || localStorage.getItem(legacyRecentKey(owner)) || ""; }
@@ -37,7 +44,7 @@ const emptyDraft = () => ({ amount: "", description: "", transaction_date: taipe
  * Account, date and note default to the last-used account and today; no words on screen.
  */
 export default function QuickTransactionForm({ kind, accounts, categories, owner, pending, error, onSubmit, onCancel }: {
-  kind: "income" | "expense"; accounts: Account[]; categories: Category[]; owner: string;
+  kind: "income" | "expense"; accounts: AccountChoice[]; categories: Category[]; owner: string;
   pending: boolean; error?: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onCancel: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);

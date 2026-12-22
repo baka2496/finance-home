@@ -29,11 +29,18 @@ import {
   clearAuthToken,
   getAuthToken,
   resolveAuthGate,
+  savedLoginStillValid,
   setAuthToken,
   type AuthStatus,
 } from "./api";
 import { invalidateFinanceData, prefetchPrimaryData, prefetchSecondaryData, preloadPageModules } from "./appQueries";
 import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
+import { pendingTransactions, usePendingTransactions, usePendingUpload } from "./offlineQueue";
+import { clearOfflineReference, readOfflineReference, saveOfflineReference } from "./offlineReference";
+import OfflineScreen from "./OfflineScreen";
+import PendingUploads from "./PendingUploads";
+import { unfinishedDraftKind } from "./QuickTransactionForm";
+import type { Account, Category } from "./types";
 import { AppLogo, Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const AccountsPage = lazy(() => import("./pages/AccountsPage"));
@@ -58,6 +65,8 @@ const globalOwnerPaths = new Set(["/", "/accounts", "/transactions", "/investmen
 const PROFILE_AVATAR_STORAGE_KEY = "finance.profile-avatar";
 const AUTH_CHECK_SLOW_MS = 10_000;
 const AUTH_CHECK_TIMEOUT_MS = 90_000;
+/** No answer after this: offer recording on the phone while the check goes on. */
+const OFFLINE_RECORD_MS = 6_000;
 const AUTH_CHECK_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 15_000];
 const AUTH_RECOVERY_INTERVAL_MS = 15_000;
 
@@ -322,7 +331,7 @@ function Sidebar({
             {session.required && (
               <button
                 className="mt-3 flex w-full items-center justify-center rounded-full border border-slate-200 py-2 text-slate-600 hover:bg-slate-100"
-                onClick={clearAuthToken}
+                onClick={logOut}
                 aria-label="登出"
               >
                 <LogOut size={17} aria-hidden="true" />
@@ -342,7 +351,30 @@ function Sidebar({
   );
 }
 
+/** Leaves nothing readable on this phone, except entries that are not uploaded yet: those must not get lost. */
+function logOut() {
+  const waiting = pendingTransactions().length;
+  if (waiting && !window.confirm(`還有 ${waiting} 筆沒上傳。登出後會留在這支手機，下次登入再上傳。確定登出？`)) return;
+  clearOfflineReference();
+  clearAuthToken();
+}
+
+/** Recording is possible without the server: the account names are here and the login has not run out. */
+function canRecordOffline() {
+  return Boolean(readOfflineReference()) && (getAuthToken() ? savedLoginStillValid() : !CLOUD_AUTH_EXPECTED);
+}
+
+/** Keeps the names the record form needs on this phone. */
+function useSavedReference() {
+  const accounts = useQuery({ queryKey: ["accounts", "all"], queryFn: () => api<Account[]>("/accounts?owner=all") });
+  const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
+  useEffect(() => {
+    if (Array.isArray(accounts.data) && Array.isArray(categories.data)) saveOfflineReference(accounts.data, categories.data);
+  }, [accounts.data, categories.data]);
+}
+
 function LoginScreen() {
+  const waiting = usePendingTransactions().length;
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -418,6 +450,7 @@ function LoginScreen() {
                 : "正在連線"}
           </span>
         </div>
+        {waiting > 0 && <p className="mt-3 text-center text-sm text-slate-500">待上傳 {waiting}<span className="sr-only"> 筆，登入後會自動上傳</span></p>}
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
             <span className="sr-only">登入密碼</span>
@@ -573,6 +606,8 @@ function FinanceApp({ session }: { session: AuthStatus }) {
   const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(null);
   const [desktopActions, setDesktopActions] = useState<HTMLDivElement | null>(null);
   const [ownerFilter] = useOwnerFilter();
+  useSavedReference();
+  usePendingUpload();
   const queryClient = useQueryClient();
   const lastRevision = useRef<string | undefined>(undefined);
   const activity = useQuery({ queryKey: ["activity"], queryFn: () => api<{ revision: string }>("/activity"), refetchInterval: 60_000, refetchOnWindowFocus: true });
@@ -647,6 +682,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
         </div>
         <GlobalOwnerBar actionsRef={setDesktopActions} />
         <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 lg:px-10 lg:py-8">
+          <PendingUploads className="mb-4" />
           <PageActionSlotsContext.Provider value={{ mobile: mobileActions, desktop: desktopActions }}>
           <Suspense
             fallback={
@@ -682,6 +718,10 @@ export default function App() {
   >(() => CLOUD_AUTH_EXPECTED && !getAuthToken() ? "anonymous" : "checking");
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authCheckSlow, setAuthCheckSlow] = useState(false);
+  // Stays on while the connection is re-checked, so the record form is not torn down under someone's fingers.
+  const [offline, setOffline] = useState(false);
+  const [ownerFilter] = useOwnerFilter();
+  const navigate = useNavigate();
 
   useEffect(() => {
     let stopActiveCheck: (() => void) | null = null;
@@ -700,6 +740,7 @@ export default function App() {
       }
 
       if (navigator.onLine === false) {
+        setOffline(true);
         setAuthState("unavailable");
         return;
       }
@@ -726,6 +767,7 @@ export default function App() {
       // A cold cloud server may take longer than the initial status message.
       // Keep one request pending, and give retries the same overall deadline.
       schedule(() => setAuthCheckSlow(true), AUTH_CHECK_SLOW_MS);
+      schedule(() => setOffline(true), OFFLINE_RECORD_MS);
       schedule(() => {
         stop();
         setAuthState("unavailable");
@@ -812,10 +854,21 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [authState, authStatus?.session_expires_at]);
 
+  useEffect(() => {
+    if (!offline || authState === "checking" || authState === "unavailable") return;
+    setOffline(false);
+    // Back online halfway through an entry: open the record form again, the draft is still there.
+    const kind = authState === "authenticated" ? unfinishedDraftKind(ownerFilter) : undefined;
+    if (kind) navigate(`/transactions?quick=${kind}`);
+  }, [authState, navigate, offline, ownerFilter]);
+
   if (location.pathname === "/privacy" || location.pathname === "/terms") {
     return <PublicInfoPage kind={location.pathname === "/privacy" ? "privacy" : "terms"} />;
   }
 
+  if (offline && (authState === "checking" || authState === "unavailable") && canRecordOffline()) {
+    return <OfflineScreen checking={authState === "checking"} />;
+  }
   if (authState === "checking") return <AuthCheckingScreen slow={authCheckSlow} />;
   if (authState === "unavailable") return <AuthUnavailableScreen />;
   if (authState === "configuration-error") return <AuthUnavailableScreen configurationError />;

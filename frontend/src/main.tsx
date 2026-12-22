@@ -19,8 +19,15 @@ const queryClient = new QueryClient({
         !(error instanceof ApiError && error.status === 401) && failureCount < 1,
       refetchOnWindowFocus: false,
     },
+    // Without a network, say so at once. The default would leave the button spinning until it returns.
+    mutations: { networkMode: "always" },
   },
 });
+
+// Keeps the app itself on the phone, so it opens and records without a network (see sw.template.js).
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => { void navigator.serviceWorker.register("/sw.js").catch(() => undefined); });
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

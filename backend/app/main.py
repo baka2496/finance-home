@@ -174,6 +174,11 @@ def ensure_schema() -> None:
         add_column("transactions", "original_date", "DATE")
         add_column("transactions", "original_amount", "NUMERIC(18, 4)")
         add_column("transactions", "original_description", "VARCHAR(300)")
+        add_column("transactions", "client_id", "VARCHAR(64)")
+        if columns("transactions"):
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_transaction_client_id ON transactions (client_id)"
+            ))
 
         if engine.url.get_backend_name() == "sqlite":
             add_column("accounts", "balance_includes_positions", "BOOLEAN NOT NULL DEFAULT 0")
@@ -667,6 +672,36 @@ def next_balance_amount(account: Account, current_amount: Decimal, transaction_a
     return current_amount + transaction_amount
 
 
+# Balances the app worked out itself from recorded entries. Every other source (typed in, bank
+# file, e-mail bill, exchange) states the real balance on that day.
+BOOKKEEPING_BALANCE_SOURCES = {
+    "transaction", "transaction_delete", "transfer", "credit_card_payment", "loan_payment",
+    "investment_trade", "gmail_autopay",
+}
+
+
+def entry_balance_date(db: Session, account: Account, transaction_date: date) -> date:
+    """Return the snapshot date for the balance after a newly recorded entry.
+
+    The newest snapshot is the current balance. An entry for an earlier day (typed in later, or
+    uploaded late from the phone) must still move it, so its snapshot goes on the newest date.
+    The exception is a real balance stated after that day: it already includes the entry.
+    """
+    latest = get_latest_balance(db, account.id)
+    if not latest or latest.snapshot_date <= transaction_date:
+        return transaction_date
+    stated_later = db.scalar(
+        select(BalanceSnapshot.id)
+        .where(
+            BalanceSnapshot.account_id == account.id,
+            BalanceSnapshot.snapshot_date > transaction_date,
+            BalanceSnapshot.source.not_in(BOOKKEEPING_BALANCE_SOURCES),
+        )
+        .limit(1)
+    )
+    return transaction_date if stated_later else latest.snapshot_date
+
+
 def validate_owner_filter(owner: str) -> str:
     if owner not in {"all", "me", "partner"}:
         raise HTTPException(422, "所有人必須是 all、me 或 partner")
@@ -1068,6 +1103,14 @@ def reclassify_transactions(db: DB, owner: str = "all", month: str | None = None
 
 @app.post("/api/transactions", status_code=201)
 def create_transaction(payload: TransactionCreate, db: DB):
+    def already_uploaded() -> dict[str, Any] | None:
+        if not payload.client_id:
+            return None
+        saved = db.scalar(select(Transaction.id).where(Transaction.client_id == payload.client_id))
+        return {"id": saved, "duplicate": True} if saved else None
+
+    if saved := already_uploaded():
+        return saved
     account = require_account(db, payload.account_id)
     if account.archived:
         raise HTTPException(422, "此帳戶已封存，請先到帳戶頁恢復")
@@ -1085,8 +1128,11 @@ def create_transaction(payload: TransactionCreate, db: DB):
     fingerprint = transaction_fingerprint(
         account.id, payload.transaction_date, payload.amount, payload.description
     )
+    if payload.allow_duplicate:
+        fingerprint = hashlib.sha256(f"{fingerprint}|{payload.client_id}".encode("utf-8")).hexdigest()
     row = Transaction(
         account_id=account.id,
+        client_id=payload.client_id,
         transaction_date=payload.transaction_date,
         description=payload.description,
         amount=payload.amount,
@@ -1116,7 +1162,7 @@ def create_transaction(payload: TransactionCreate, db: DB):
             db,
             account,
             next_balance_amount(account, current_amount, balance_delta),
-            payload.transaction_date,
+            entry_balance_date(db, account, payload.transaction_date),
             account_rate,
             source="transaction",
         )
@@ -1125,6 +1171,8 @@ def create_transaction(payload: TransactionCreate, db: DB):
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if saved := already_uploaded():  # two uploads of the same entry at the same moment
+            return saved
         raise HTTPException(409, "這筆交易已經存在") from exc
     return {"id": row.id}
 
@@ -1609,7 +1657,7 @@ def create_loan_payment(payload: LoanPaymentCreate, db: DB):
                 db,
                 payment_account,
                 next_balance_amount(payment_account, payment_current, -total),
-                snapshot_date,
+                snapshot_date if is_credit_card_payment else entry_balance_date(db, payment_account, payment_date),
                 rate,
                 source="credit_card_payment" if is_credit_card_payment else "loan_payment",
             )
@@ -1620,7 +1668,7 @@ def create_loan_payment(payload: LoanPaymentCreate, db: DB):
                     db,
                     loan_account,
                     next_balance_amount(loan_account, loan_current, principal),
-                    snapshot_date,
+                    snapshot_date if is_credit_card_payment else entry_balance_date(db, loan_account, payment_date),
                     rate,
                     source="credit_card_payment" if is_credit_card_payment else "loan_payment",
                 )
@@ -1746,7 +1794,7 @@ def create_account_transfer(payload: AccountTransferCreate, db: DB):
             db,
             from_account,
             next_balance_amount(from_account, from_current, -amount),
-            snapshot_date,
+            snapshot_date if card_payment else entry_balance_date(db, from_account, transfer_date),
             from_rate,
             source="transfer",
         )
@@ -1754,7 +1802,7 @@ def create_account_transfer(payload: AccountTransferCreate, db: DB):
             db,
             to_account,
             next_balance_amount(to_account, to_current, to_amount),
-            snapshot_date,
+            snapshot_date if card_payment else entry_balance_date(db, to_account, transfer_date),
             to_rate,
             source="transfer",
         )
@@ -1819,7 +1867,7 @@ def apply_investment_cash_change(
         db,
         cash_account,
         next_balance_amount(cash_account, current_amount, balance_delta),
-        trade_date,
+        entry_balance_date(db, cash_account, trade_date),
         account_rate,
         source="investment_trade",
     )
@@ -2849,9 +2897,10 @@ def spa_file_response(path: Path) -> FileResponse:
 
     HTML must be revalidated on every load: without Cache-Control, browsers
     guess a freshness lifetime from Last-Modified and keep showing an old
-    build after an update. Hashed files under /assets are safe to cache.
+    build after an update. The same goes for sw.js, which keeps the app usable
+    without a network. Hashed files under /assets are safe to cache.
     """
-    if path.suffix == ".html":
+    if path.suffix == ".html" or path.name == "sw.js":
         return FileResponse(path, headers={"Cache-Control": "no-cache"})
     return FileResponse(path)
 

@@ -37,6 +37,9 @@ import { COMMON_CURRENCIES } from "../currencies";
 import { useTransactionScroll } from "../useTransactionScroll";
 import { ExpenseIcon, IncomeIcon, RepayIcon } from "../flowIcons";
 import { CategoryBadge, useCategoryColors, useCategoryIcons } from "../categoryIcons";
+import { type NewTransaction, recordTransaction } from "../offlineQueue";
+import { type AccountChoice, accountsFor, readOfflineReference } from "../offlineReference";
+import { transactionFromForm } from "../transactionForm";
 import QuickTransactionForm, { clearQuickDraft, readRememberedTransactionAccount, rememberTransactionAccount } from "../QuickTransactionForm";
 import { invalidateFinanceData } from "../appQueries";
 import { readTransactionFilters, saveTransactionFilters, transactionFilterParams, transactionSourceLabel, type TransactionFilters } from "../transactionFilters";
@@ -234,6 +237,9 @@ export default function TransactionsPage() {
     queryFn: () => api<Account[]>(`/accounts?owner=${ownerFilter}`),
   });
   const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
+  // The names kept on this phone let the record form open before (or without) an answer from the server.
+  const savedReference = useMemo(() => accounts.data && categories.data ? null : readOfflineReference(), [accounts.data, categories.data]);
+  const quickAccounts: AccountChoice[] | undefined = accounts.data ?? (savedReference ? accountsFor(ownerFilter, savedReference.accounts) : undefined);
   const filterAccounts = useQuery({
     queryKey: ["accounts", ownerFilter, "including-archived"],
     queryFn: () => api<Account[]>(`/accounts?owner=${ownerFilter}&include_archived=true`),
@@ -335,13 +341,15 @@ export default function TransactionsPage() {
   }
 
   const createTransaction = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      api("/transactions", { method: "POST", body: JSON.stringify(payload) }),
+    // Without a network the entry stays on this phone and is uploaded later (see offlineQueue).
+    networkMode: "always",
+    mutationFn: (payload: NewTransaction) =>
+      recordTransaction(payload, quickAccounts?.find((account) => account.id === payload.account_id)?.name || ""),
     onMutate: captureListScroll,
-    onSuccess: (_result, payload) => {
-      rememberTransactionAccount(ownerFilter, String(payload.transaction_kind), Number(payload.account_id));
-      clearQuickDraft(ownerFilter, String(payload.transaction_kind));
-      invalidateFinanceData(client, ["transactions","accounts","dashboard"]);
+    onSuccess: (result, payload) => {
+      rememberTransactionAccount(ownerFilter, payload.transaction_kind, payload.account_id);
+      clearQuickDraft(ownerFilter, payload.transaction_kind);
+      if (result === "saved") invalidateFinanceData(client, ["transactions","accounts","dashboard"]);
       setManualOpen(false);
       setManualScenario(null);
       setLoanAccountId("");
@@ -535,9 +543,7 @@ export default function TransactionsPage() {
   function submitManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const amount = Number(form.get("amount"));
-    const kind = String(form.get("transaction_kind"));
-    if (kind === "loan_payment") {
+    if (form.get("transaction_kind") === "loan_payment") {
       if (!loanAccountOptions.length || !form.get("loan_account_id")) return;
       createLoanPayment.mutate({
         payment_account_id: Number(form.get("account_id")),
@@ -550,18 +556,7 @@ export default function TransactionsPage() {
       });
       return;
     }
-    const signedAmount = kind === "expense" || kind === "interest" ? -Math.abs(amount) : Math.abs(amount);
-    createTransaction.mutate({
-      account_id: Number(form.get("account_id")),
-      transaction_date: form.get("transaction_date"),
-      description: form.get("description"),
-      amount: signedAmount,
-      currency: form.get("currency") || null,
-      fx_rate: form.get("fx_rate") ? Number(form.get("fx_rate")) : null,
-      transaction_kind: kind,
-      category_id: form.get("category_id") ? Number(form.get("category_id")) : null,
-      note: form.get("note") || null,
-    });
+    createTransaction.mutate(transactionFromForm(form));
   }
 
   function submitAccountTransfer(event: FormEvent<HTMLFormElement>) {
@@ -900,9 +895,9 @@ export default function TransactionsPage() {
           <KindChoices active={manualScenario} disabled={createTransaction.isPending || createLoanPayment.isPending} onChoose={chooseManualScenario} />
         </div>
         {manualScenario === "income" || manualScenario === "expense" ? (
-          accounts.isLoading ? <p role="status" className="sr-only">正在載入帳戶…</p> : accounts.isError ? <div role="alert" className="flex items-center gap-2 text-red-700"><CircleAlert size={18} aria-label="無法載入帳戶" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => accounts.refetch()} /></div> : (
-            <QuickTransactionForm key={`${ownerFilter}-${manualScenario}`} kind={manualScenario} accounts={accounts.data || []} categories={categories.data || []} owner={ownerFilter} pending={createTransaction.isPending} error={createTransaction.error?.message} onSubmit={submitManual} onCancel={closeManualDialog} />
-          )
+          quickAccounts ? (
+            <QuickTransactionForm key={`${ownerFilter}-${manualScenario}`} kind={manualScenario} accounts={quickAccounts} categories={categories.data || savedReference?.categories || []} owner={ownerFilter} pending={createTransaction.isPending} error={createTransaction.error?.message} onSubmit={submitManual} onCancel={closeManualDialog} />
+          ) : accounts.isLoading ? <p role="status" className="sr-only">正在載入帳戶…</p> : <div role="alert" className="flex items-center gap-2 text-red-700"><CircleAlert size={18} aria-label="無法載入帳戶" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => accounts.refetch()} /></div>
         ) : (
           <form className="space-y-5" onSubmit={submitManual}>
             <input type="hidden" name="transaction_kind" value="loan_payment" />
