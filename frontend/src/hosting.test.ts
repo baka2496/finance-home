@@ -116,6 +116,9 @@ describe("the backend on the home PC (Tailscale Funnel)", () => {
     expect(runner).toMatch(/if \(\$listening\.Port -contains 8000\) \{\s*Get-NetTCPConnection/);
     // A failed start is logged and tried again; it must not end the watcher.
     expect(runner).toMatch(/while \(\$true\) \{\s*try \{[\s\S]*\} catch \{[\s\S]*Start-Sleep -Seconds 10\s*\}\s*$/);
+    // 2026-12-23: stopping the task left the old watcher alive next to the new one.
+    // The old one has to go first, or it restarts the backend it sees disappear.
+    expect(runner).toMatch(/Stop-Process -Id \$savedId -Force[\s\S]*Out-File -Encoding ascii \$PidFile[\s\S]*GetActiveTcpListeners/);
     // Keep the stopped run's log, or the reason it stopped is lost.
     expect(runner).toContain('Move-Item -Force $log "$log.previous"');
   });

@@ -26,6 +26,24 @@ foreach ($key in $settings.Keys) {
   [Environment]::SetEnvironmentVariable($key, $plain, "Process")
 }
 
+# Only one watcher: stopping the task ends conhost but leaves this script running,
+# and two watchers would each start a backend. The newest one takes over. The start
+# time guards against Windows having given the old number to another program.
+$PidFile = Join-Path $StateDir "watcher.pid"
+try {
+  if ((Test-Path $PidFile) -and (Get-Content $PidFile -Raw) -match '^(\d+) (\d+)') {
+    $savedId, $savedStart = $Matches[1], $Matches[2]
+    $earlier = Get-Process -Id $savedId -ErrorAction SilentlyContinue
+    if ($earlier -and $earlier.Id -ne $PID -and "$($earlier.StartTime.Ticks)" -eq $savedStart) {
+      Write-Log "taking over from an earlier watcher (pid $savedId)"
+      Stop-Process -Id $savedId -Force
+    }
+  }
+} catch {
+  Write-Log "could not end the earlier watcher: $($_.Exception.Message)"
+}
+"$PID $((Get-Process -Id $PID).StartTime.Ticks)" | Out-File -Encoding ascii $PidFile
+
 # A backend left over from an earlier run would hold the port. (A venv's
 # python.exe hands off to the base Python, so match on the command line.)
 # Ask .NET first: the two lookups below go through WMI, which was seen to hang for
