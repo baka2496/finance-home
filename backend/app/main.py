@@ -415,6 +415,22 @@ def _automation_status_payload(db: Session) -> dict[str, Any]:
     }
 
 
+# The update runs every hour, so this many hours without one is not a short outage.
+AUTOMATION_STALLED_HOURS = 6
+
+
+def _automation_stalled_hours(db: Session, now: datetime) -> int | None:
+    """Whole hours since the last finished automatic update, once that is too long."""
+    if not _automation_token():
+        return None
+    last = _app_setting_value(db, "automation:last_completed_at") or _app_setting_value(db, "automation:last_run_at")
+    try:
+        hours = int((now - datetime.fromisoformat(last)).total_seconds() // 3600) if last else 0
+    except (TypeError, ValueError):
+        return None
+    return hours if hours >= AUTOMATION_STALLED_HOURS else None
+
+
 def _should_refresh_fx(db: Session, now: datetime) -> bool:
     last_attempt = _app_setting_value(db, "automation:last_fx_attempt_at")
     if not last_attempt:
@@ -554,6 +570,8 @@ def run_automatic_updates() -> None:
             "warning" if errors or stale_exchanges else "success",
         )
         _set_app_setting(db, "automation:last_run_at", finished_at)
+        # Unlike last_run_at, a run that broke off never moves this forward.
+        _set_app_setting(db, "automation:last_completed_at", finished_at)
         _set_app_setting(db, "automation:last_error", "、".join(errors))
         _set_app_setting(
             db,
@@ -739,6 +757,13 @@ def background_activity(db: DB):
 def actionable_reminders(db: DB, owner: str = "all"):
     owner = validate_owner_filter(owner)
     reminders = []
+    # Balances, prices and card mails of everyone depend on it, so it comes first
+    # and does not follow the owner filter. In 2026-12 it was down for 13 days and
+    # only the Settings page said so.
+    stalled = _automation_stalled_hours(db, datetime.utcnow())
+    if stalled is not None:
+        length = f"{stalled // 24} 天" if stalled >= 48 else f"{stalled} 小時"
+        reminders.append({"id": "automation", "label": f"自動更新已停 {length}", "action": "查看同步狀態", "href": "/settings#exchange", "tone": "warning"})
     accounts = db.scalars(select(Account).where(Account.owner == owner) if owner != "all" else select(Account)).all()
     account_ids = [row.id for row in accounts if not row.archived]
     uncategorized = db.scalar(select(func.count(Transaction.id)).outerjoin(Category).where(
