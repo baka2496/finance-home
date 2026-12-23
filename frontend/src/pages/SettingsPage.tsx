@@ -31,6 +31,7 @@ import {
   Pencil,
   RefreshCw,
   Save,
+  ScanFace,
   Search,
   Shapes,
   Sun,
@@ -39,6 +40,7 @@ import {
 } from "lucide-react";
 import { api, apiBlob } from "../api";
 import CategoryIconSettings from "../CategoryIconSettings";
+import PasskeySettings, { usePasskeys } from "../PasskeySettings";
 import { invalidateFinanceData } from "../appQueries";
 import { automationTimestamp, describeAutomationStatus, type AutomationStatus } from "../automationStatus";
 import { taipeiDateInputValue } from "../date";
@@ -318,6 +320,7 @@ export default function SettingsPage() {
   const client = useQueryClient();
   const restoreInput = useRef<HTMLInputElement>(null);
   const emailScreenshotInput = useRef<HTMLInputElement>(null);
+  const passkeys = usePasskeys();
   const [message, storeMessage] = useState("");
   const [backupPending, setBackupPending] = useState(false);
   const [syncSeconds, setSyncSeconds] = useState(0);
@@ -830,6 +833,17 @@ export default function SettingsPage() {
         </div>
       </Card>
       </MobileSettingsSection>
+
+      {passkeys && (
+        <MobileSettingsSection
+          id="passkey"
+          icon={<ScanFace size={18} />}
+          title="Face ID 登入"
+          status={passkeys.items.length ? "已啟用" : undefined}
+        >
+          <PasskeySettings {...passkeys} notify={setMessage} />
+        </MobileSettingsSection>
+      )}
 
       <div className="settings-primary-grid grid gap-6 xl:grid-cols-[1.05fr_.95fr]">
         <MobileSettingsSection

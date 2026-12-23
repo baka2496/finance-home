@@ -378,9 +378,10 @@ textarea {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
 }
 
+/* Keeps the ring: without it a round button has no edge on a dark card. */
 .dark .shadow-soft,
 .dark .shadow-card {
-  box-shadow: 0 12px 30px rgb(0 0 0 / 30%);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), 0 12px 30px rgb(0 0 0 / 30%);
 }
 
 .dark .app-sidebar {
