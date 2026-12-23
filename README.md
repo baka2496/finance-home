@@ -113,7 +113,9 @@ FINANCE_AUTOMATION_URL=https://finance-home-api-sg.onrender.com
 FINANCE_AUTOMATION_TOKEN=use-a-long-random-secret
 ```
 
-Secrets must be stored in platform environment variables with the Functions scope. Never place them in `netlify.toml` or commit them to Git. Both `finance-sync` and `finance-sync-worker` must be included in a production deploy. A queued worker or an accepted backend request is not proof that imports completed: verify the backend's completion timestamp and results. The Settings page reports delayed synchronization when the hourly job has not completed for more than two hours, rather than treating a configured token as proof of a working schedule.
+Secrets must be stored in platform environment variables with the Functions scope. Never place them in `netlify.toml` or commit them to Git. Both `finance-sync` and `finance-sync-worker` must be included in a production deploy. A queued worker or an accepted backend request is not proof that imports completed: verify the backend's completion timestamp and results. The Settings page reports delayed synchronization when the hourly job has not completed for more than two hours, rather than treating a configured token as proof of a working schedule. After six hours the overview says so too (自動更新已停 N 小時).
+
+Deploy the site from the `frontend` folder with `npm run deploy`. It builds, uploads the site together with the functions, and then checks on the live site that all three functions are there. Do not type `netlify deploy` by hand: on 2026-12-10 a hand-typed command left the functions out and the hourly update stopped for 13 days. `netlify.toml` now names its folders from the repository root, so such a command includes them as well, but only `npm run deploy` checks the result (`npm run verify:deploy` runs the check alone).
 
 If the worker continues to receive HTTP 429 and no request reaches the Render application's access log, use the worker's response request IDs and timestamps to investigate the hosting provider's ingress limits. Do not change credentials, disable authentication, or assume that longer retries have fixed a persistent platform block. Existing manual synchronization remains available in Settings.
 
@@ -167,6 +169,7 @@ The Gmail `gmail.readonly` scope is restricted. Making the application available
 - Personal databases, environment files, credentials, and generated logs are excluded from Git.
 - Gmail access is read-only and user-configured.
 - Financial data remains local unless cloud deployment is explicitly configured.
+- On Postgres, every start turns on row level security for each of the app's tables, so a host's own public web API (such as Supabase's) cannot read or change them. There are deliberately no policies: the app owns the tables and is not affected.
 - Anonymous demo mode is the recommended option for presentations and grading.
 
 No open-source license is currently granted. The source code is publicly viewable for portfolio and evaluation purposes; all rights are reserved unless stated otherwise.

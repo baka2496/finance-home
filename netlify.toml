@@ -1,10 +1,12 @@
+# Every path starts at the repository root and there is no "base": the CLI ignores
+# "base" for this site. With base-relative paths, a deploy without --functions found
+# no functions, still reported success, and the hourly update stopped (2026-12-10).
 [build]
-  base = "frontend"
-  command = "npm run build"
-  publish = "dist"
+  command = "npm --prefix frontend run build"
+  publish = "frontend/dist"
 
 [functions]
-  directory = "netlify/functions"
+  directory = "frontend/netlify/functions"
 
 [build.environment]
   NODE_VERSION = "22"

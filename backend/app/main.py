@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import threading
@@ -29,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, inspect as sqlalchemy_inspect, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from . import passkeys
@@ -160,6 +161,39 @@ from .email_sync import (
 from .transaction_corrections import require_editable, plan_correction, public_plan, commit_correction
 
 
+logger = logging.getLogger(__name__)
+
+# How long a start waits for a table that is in use before leaving it to the next start.
+RLS_LOCK_WAIT = "3s"
+
+
+def enable_row_level_security() -> None:
+    """Keep Supabase's public web API out of every table the app owns.
+
+    Supabase gives its public roles full rights on our tables; row level security is
+    what stops them. There are no policies on purpose: only the owner, this app, gets in.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.connect() as conn:
+        # Ask the database, not the models: it still holds tables of removed features.
+        tables = conn.scalars(text(
+            "SELECT c.oid::regclass::text FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') "
+            "AND NOT c.relrowsecurity AND pg_has_role(c.relowner, 'USAGE') ORDER BY c.relname"
+        )).all()
+    for table in tables:
+        try:
+            # One table per transaction: the change briefly locks the table, and another
+            # backend may be using the same database.
+            with engine.begin() as conn:
+                conn.execute(text(f"SET LOCAL lock_timeout = '{RLS_LOCK_WAIT}'"))
+                conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+        except OperationalError:
+            logger.warning("Table %s is busy; the next start turns on its row level security", table)
+
+
 def ensure_schema() -> None:
     with engine.begin() as conn:
         inspector = sqlalchemy_inspect(conn)
@@ -195,6 +229,8 @@ def ensure_schema() -> None:
         add_column("credit_card_bills", "period_start", "DATE")
         add_column("credit_card_bills", "period_end", "DATE")
         add_column("recurring_expenses", "match_name", "VARCHAR(300)")
+
+    enable_row_level_security()
 
 
 @asynccontextmanager
@@ -423,6 +459,22 @@ def _automation_status_payload(db: Session) -> dict[str, Any]:
     }
 
 
+# The update runs every hour, so this many hours without one is not a short outage.
+AUTOMATION_STALLED_HOURS = 6
+
+
+def _automation_stalled_hours(db: Session, now: datetime) -> int | None:
+    """Whole hours since the last finished automatic update, once that is too long."""
+    if not _automation_token():
+        return None
+    last = _app_setting_value(db, "automation:last_completed_at") or _app_setting_value(db, "automation:last_run_at")
+    try:
+        hours = int((now - datetime.fromisoformat(last)).total_seconds() // 3600) if last else 0
+    except (TypeError, ValueError):
+        return None
+    return hours if hours >= AUTOMATION_STALLED_HOURS else None
+
+
 def _should_refresh_fx(db: Session, now: datetime) -> bool:
     last_attempt = _app_setting_value(db, "automation:last_fx_attempt_at")
     if not last_attempt:
@@ -562,6 +614,8 @@ def run_automatic_updates() -> None:
             "warning" if errors or stale_exchanges else "success",
         )
         _set_app_setting(db, "automation:last_run_at", finished_at)
+        # Unlike last_run_at, a run that broke off never moves this forward.
+        _set_app_setting(db, "automation:last_completed_at", finished_at)
         _set_app_setting(db, "automation:last_error", "、".join(errors))
         _set_app_setting(
             db,
@@ -831,6 +885,13 @@ def background_activity(db: DB):
 def actionable_reminders(db: DB, owner: str = "all"):
     owner = validate_owner_filter(owner)
     reminders = []
+    # Balances, prices and card mails of everyone depend on it, so it comes first
+    # and does not follow the owner filter. In 2026-12 it was down for 13 days and
+    # only the Settings page said so.
+    stalled = _automation_stalled_hours(db, datetime.utcnow())
+    if stalled is not None:
+        length = f"{stalled // 24} 天" if stalled >= 48 else f"{stalled} 小時"
+        reminders.append({"id": "automation", "label": f"自動更新已停 {length}", "action": "查看同步狀態", "href": "/settings#exchange", "tone": "warning"})
     accounts = db.scalars(select(Account).where(Account.owner == owner) if owner != "all" else select(Account)).all()
     account_ids = [row.id for row in accounts if not row.archived]
     uncategorized = db.scalar(select(func.count(Transaction.id)).outerjoin(Category).where(

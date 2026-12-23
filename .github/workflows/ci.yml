@@ -17,6 +17,15 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Empty and thrown away afterwards; same major version as the live database.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,6 +37,8 @@ jobs:
         run: pip install -r backend/requirements.txt
       - name: Run tests
         run: python -m pytest backend/tests -q
+        env:
+          FINANCE_TEST_POSTGRES_URL: postgresql+psycopg://postgres@localhost:5432/postgres
 
   frontend:
     name: Frontend tests and build
