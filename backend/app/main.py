@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import threading
@@ -29,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, inspect as sqlalchemy_inspect, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from .database import (
@@ -156,6 +157,39 @@ from .email_sync import (
 from .transaction_corrections import require_editable, plan_correction, public_plan, commit_correction
 
 
+logger = logging.getLogger(__name__)
+
+# How long a start waits for a table that is in use before leaving it to the next start.
+RLS_LOCK_WAIT = "3s"
+
+
+def enable_row_level_security() -> None:
+    """Keep Supabase's public web API out of every table the app owns.
+
+    Supabase gives its public roles full rights on our tables; row level security is
+    what stops them. There are no policies on purpose: only the owner, this app, gets in.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    with engine.connect() as conn:
+        # Ask the database, not the models: it still holds tables of removed features.
+        tables = conn.scalars(text(
+            "SELECT c.oid::regclass::text FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') "
+            "AND NOT c.relrowsecurity AND pg_has_role(c.relowner, 'USAGE') ORDER BY c.relname"
+        )).all()
+    for table in tables:
+        try:
+            # One table per transaction: the change briefly locks the table, and another
+            # backend may be using the same database.
+            with engine.begin() as conn:
+                conn.execute(text(f"SET LOCAL lock_timeout = '{RLS_LOCK_WAIT}'"))
+                conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+        except OperationalError:
+            logger.warning("Table %s is busy; the next start turns on its row level security", table)
+
+
 def ensure_schema() -> None:
     with engine.begin() as conn:
         inspector = sqlalchemy_inspect(conn)
@@ -191,6 +225,8 @@ def ensure_schema() -> None:
         add_column("credit_card_bills", "period_start", "DATE")
         add_column("credit_card_bills", "period_end", "DATE")
         add_column("recurring_expenses", "match_name", "VARCHAR(300)")
+
+    enable_row_level_security()
 
 
 @asynccontextmanager
