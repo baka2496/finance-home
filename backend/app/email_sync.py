@@ -615,6 +615,8 @@ def _money(value: str) -> Decimal | None:
 
 DATE_VALUE = r"((?:\d{2,4}[年/.-])?\d{1,2}[月/.-]\d{1,2}日?)"
 MONEY_VALUE = r"(?:NT\$|NTD|TWD|新臺幣|新台幣|US\$|USD|\$)?\s*([\d,]+(?:\.\d{1,2})?)"
+# Only amounts, no shop name. Plain digits are left out because a shop can be called "711".
+AMOUNTS_ONLY = re.compile(r"(?!\d+$)(?:NT\$|US\$|\$|NTD|TWD|USD|新臺幣|新台幣|[\d,.\s])+", re.I)
 
 
 def _cathay_digest_transactions(compact: str, message_date: date) -> list[dict[str, Any]]:
@@ -794,6 +796,10 @@ def parse_card_email(
             continue
         transaction_date = _parse_date(match.group(1), message_date)
         description = match.group(2).strip(" -")
+        # The statement summary ("closing date, due date, NT$12,345, NT$1,000") has the
+        # same shape as a purchase line but is not one.
+        if AMOUNTS_ONLY.fullmatch(description):
+            continue
         amount_text = match.group(3)
         amount = _money(amount_text)
         if transaction_date and description and amount and amount > 0:
