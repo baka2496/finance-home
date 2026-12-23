@@ -4,10 +4,12 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { api, ApiError, getAuthToken } from "./api";
 import { deviceName, passkeyHere, rememberPasskeyHere, toBytes, toText, usedPasskeyHere } from "./passkey";
+import { PasskeyPrompt } from "./PasskeySettings";
 import SettingsPage from "./pages/SettingsPage";
 
 vi.mock("./api", async (importOriginal) => ({
@@ -180,6 +182,60 @@ describe("switching Face ID on and off in the settings", () => {
     show(<SettingsPage />);
     await waitFor(() => expect(sent("/auth/passkeys")).toHaveLength(1));
     expect(screen.queryByText("Face ID 登入")).toBeNull();
+  });
+});
+
+describe("switching Face ID on from the home page", () => {
+  // 2026-12-23: still logged in on the iPhone, so no login page ever appeared, and the
+  // switch in the settings was never found.
+  const iPhone = () => vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
+
+  it("one tap switches it on, says so, and it does not come back", async () => {
+    iPhone();
+    show(<PasskeyPrompt />);
+    create.mockRejectedValueOnce(new DOMException("no focus", "NotAllowedError"));
+    await userEvent.click(await screen.findByRole("button", { name: "啟用 Face ID 登入" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Face ID 沒有打開，請再點一次");
+    await userEvent.click(screen.getByRole("button", { name: "啟用 Face ID 登入" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Face ID 登入已啟用");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(passkeyHere()).toBe(7);
+
+    cleanup();
+    vi.mocked(api).mockClear();
+    show(<PasskeyPrompt />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText("用 Face ID 登入")).toBeNull();
+    expect(sent("/auth/passkeys")).toHaveLength(0);
+  });
+
+  it("stays away once it is closed", async () => {
+    iPhone();
+    show(<PasskeyPrompt />);
+    await userEvent.click(await screen.findByRole("button", { name: "不用 Face ID" }));
+    expect(screen.queryByText("用 Face ID 登入")).toBeNull();
+    cleanup();
+    show(<PasskeyPrompt />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText("用 Face ID 登入")).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("is not shown on a computer, nor on an iPhone without Face ID", async () => {
+    show(<PasskeyPrompt />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent("/auth/passkeys")).toHaveLength(0);
+    cleanup();
+    iPhone();
+    phone.faceId = false;
+    show(<PasskeyPrompt />);
+    await waitFor(() => expect(sent("/auth/passkeys")).toHaveLength(1));
+    expect(screen.queryByText("用 Face ID 登入")).toBeNull();
+  });
+
+  it("is part of the home page", () => {
+    expect(readFileSync("src/pages/DashboardPage.tsx", "utf8")).toContain("<PasskeyPrompt />");
   });
 });
 

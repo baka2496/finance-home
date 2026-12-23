@@ -36,6 +36,7 @@ import { api } from "../api";
 import { CategoryBadge, useCategoryColors, useCategoryIcons } from "../categoryIcons";
 import { ExpenseIcon, IncomeIcon } from "../flowIcons";
 import AttentionReminders from "../AttentionReminders";
+import { PasskeyPrompt } from "../PasskeySettings";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Dashboard, Transaction } from "../types";
 import { useChartTheme } from "../chartTheme";
@@ -157,6 +158,7 @@ export default function DashboardPage() {
         }
       />
 
+      <PasskeyPrompt />
       <AttentionReminders owner={ownerFilter} />
       {dashboard.isError && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">更新失敗，目前保留上次載入的數字。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => dashboard.refetch()} /></p>}
       {!hasData ? (
