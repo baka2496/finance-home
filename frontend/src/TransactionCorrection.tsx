@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { invalidateFinanceData } from "./appQueries";
+import { Swap } from "./motion";
 import type { Transaction } from "./types";
 import { transactionSourceLabel } from "./transactionFilters";
 import { ArrowLeft, Ban, Check, CircleAlert, Eye, History, Pencil, RotateCcw, Undo2 } from "lucide-react";
@@ -42,7 +43,7 @@ export default function TransactionCorrection({ transaction, onClose, onSaved }:
   const busy = inspect.isPending || save.isPending;
   const error = save.error || inspect.error;
   return <Dialog open onClose={() => { if (!busy) onClose(); }} title="更正交易" description={`${transaction.account_name} · ${transactionSourceLabel(transaction.source)}`}>
-    <div className="space-y-4">
+    <Swap id={preview ? "preview" : action} resize className="space-y-4">
       <p className="sr-only">先確認影響再儲存。原始匯入紀錄會保留，不會因再次同步而重新加入已排除的錯帳。</p>
       {!preview ? <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); inspect.mutate(); }}>
         <div className="flex flex-wrap gap-2" role="group" aria-label="更正方式">
@@ -73,6 +74,6 @@ export default function TransactionCorrection({ transaction, onClose, onSaved }:
         {history.isError && <div role="alert" className="flex items-center gap-2 text-red-700"><CircleAlert size={18} aria-label="修改紀錄載入失敗" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => history.refetch()} /></div>}
         <ol className="mt-3 space-y-3 text-sm">{history.data?.map((item) => <li key={item.id} className="rounded-xl bg-slate-50 p-3"><p>{actionLabels[item.action]} · {new Date(`${item.created_at}Z`).toLocaleString("zh-TW")}</p><p className="mt-1 break-words">{item.before.description}（{item.before.transaction_date}，{money(Number(item.before.amount), transaction.currency)}） → {item.after.excluded ? "已排除" : `${item.after.description}（${item.after.transaction_date}，${money(Number(item.after.amount), transaction.currency)}）`}</p><p className="mt-1 text-slate-500">{item.balance_note}</p></li>)}</ol>
       </details>}
-    </div>
+    </Swap>
   </Dialog>;
 }

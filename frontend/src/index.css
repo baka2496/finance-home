@@ -66,6 +66,72 @@ body {
   }
 }
 
+/* Transitions (src/motion.tsx). These play when something appears; the exits are played from the script,
+   because React has already taken the element away by then. */
+:root {
+  --motion-ease: cubic-bezier(.2, .8, .2, 1);
+  --motion-distance: 1;
+}
+
+@keyframes motion-in {
+  from {
+    opacity: 0;
+    translate: var(--motion-from, 0 0);
+  }
+}
+
+/* --motion-from is reset on each of them: it would otherwise be inherited from the page around it. */
+.motion-fade,
+.motion-page,
+.motion-sheet,
+.motion-drop {
+  --motion-from: 0 0;
+  animation: motion-in 260ms var(--motion-ease) backwards;
+}
+
+.motion-page {
+  --motion-from: 0 calc(14px * var(--motion-distance));
+}
+
+.motion-sheet {
+  --motion-from: 0 calc(48px * var(--motion-distance));
+}
+
+.motion-drop {
+  --motion-from: 0 calc(-10px * var(--motion-distance));
+}
+
+/* The fading copy of something that was closed: nothing in it moves or reacts. */
+[data-motion-copy] {
+  pointer-events: none;
+}
+
+[data-motion-copy],
+[data-motion-copy] * {
+  animation: none !important;
+}
+
+[data-motion-clip] {
+  overflow: clip !important;
+}
+
+/* A closing row stays open until it has folded, but its arrow already turns back. */
+details[data-folding-shut] > summary [class*="group-open:rotate"] {
+  transform: none !important;
+}
+
+/* Light <-> dark cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-distance: 0;
+  }
+}
+
 .mobile-app-header {
   height: calc(4rem + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
@@ -318,6 +384,12 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+/* Colours change smoothly on every button, also on those without a `transition` class.
+   :where() keeps this weaker than any class. */
+:where(button, summary, a) {
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
 }
 
 ::selection {

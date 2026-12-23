@@ -44,6 +44,7 @@ import PasskeySettings, { usePasskeys } from "../PasskeySettings";
 import { invalidateFinanceData } from "../appQueries";
 import { automationTimestamp, describeAutomationStatus, type AutomationStatus } from "../automationStatus";
 import { taipeiDateInputValue } from "../date";
+import { Appear, useFold, withScreenFade } from "../motion";
 import { type AppTheme, getStoredTheme, saveTheme } from "../theme";
 import type { Account, Category } from "../types";
 import {
@@ -106,6 +107,8 @@ function MobileSettingsSection({
 }) {
   const location = useLocation();
   const [open, setOpen] = useState(() => location.hash === `#${id}`);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFold(contentRef, open);
   useEffect(() => {
     if (location.hash !== `#${id}`) return;
     setOpen(true);
@@ -129,6 +132,7 @@ function MobileSettingsSection({
         <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
       </button>
       <div
+        ref={contentRef}
         id={`settings-${id}-content`}
         className={cn("settings-mobile-section-content", open ? "block" : "hidden")}
       >
@@ -656,8 +660,11 @@ export default function SettingsPage() {
   }
 
   function changeTheme(nextTheme: AppTheme) {
-    setTheme(nextTheme);
-    saveTheme(nextTheme);
+    if (nextTheme === theme) return;
+    withScreenFade(() => {
+      setTheme(nextTheme);
+      saveTheme(nextTheme);
+    });
   }
 
   function submitEmailRule(event: FormEvent<HTMLFormElement>) {
@@ -781,10 +788,10 @@ export default function SettingsPage() {
 
       {failedQueries.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
       {message && (
-        <div role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
+        <Appear motion="grow" role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
           <span className="flex items-center gap-2">{messageTone === "success" ? <Check size={16} /> : <CircleAlert size={16} />} {message}</span>
           <button aria-label="關閉提示" onClick={() => setMessage("")}>×</button>
-        </div>
+        </Appear>
       )}
 
       <p className="sr-only">常用設定</p>
@@ -1075,7 +1082,8 @@ export default function SettingsPage() {
         )}
 
         {exchangeSettingsOpen && (
-          <form className="mt-5 space-y-4" onSubmit={submitBinance}>
+          <Appear motion="grow" className="mt-5">
+          <form className="space-y-4" onSubmit={submitBinance}>
             <div className="grid gap-3 lg:grid-cols-3">
               <FormStep number={1} title="同步到哪個帳戶？">
                 <Select name="account_id" required>
@@ -1109,6 +1117,7 @@ export default function SettingsPage() {
               系統會根據可讀取的成交紀錄估算平均成本；資料不足時會標示「成本待確認」。
             </p>
           </form>
+          </Appear>
         )}
       </Card>
       </MobileSettingsSection>
@@ -1240,7 +1249,7 @@ export default function SettingsPage() {
         </details>}
 
         {gmail.data?.connected && emailSettingsOpen && !editingEmailRule && !manualEmailSetupOpen && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-100 to-emerald-50 p-5">
+          <Appear motion="grow" className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-100 to-emerald-50 p-5">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
                 <p className="font-bold text-slate-800">上傳郵件截圖，快速建立信用卡</p>
@@ -1396,15 +1405,12 @@ export default function SettingsPage() {
                 尚未找到信用卡通知，可以改用上方的郵件截圖建立。
               </p>
             )}
-          </div>
+          </Appear>
         )}
 
         {gmail.data?.connected && emailSettingsOpen && (editingEmailRule || manualEmailSetupOpen) && (
-          <form
-            key={editingEmailRule?.id || "new-email-rule"}
-            className="mt-5 space-y-4"
-            onSubmit={submitEmailRule}
-          >
+          <Appear motion="grow" key={editingEmailRule?.id || "new-email-rule"} className="mt-5">
+          <form className="space-y-4" onSubmit={submitEmailRule}>
             {editingEmailRule && (
               <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
                 <span>正在編輯「{editingEmailRule.name}」</span>
@@ -1477,6 +1483,7 @@ export default function SettingsPage() {
               <p className="text-sm text-amber-700">請先到帳戶頁建立一個「信用卡」負債帳戶。</p>
             )}
           </form>
+          </Appear>
         )}
 
         {emailRules.data?.some((rule) => rule.active) && (
@@ -1694,7 +1701,7 @@ export default function SettingsPage() {
               </div>
               <div className="divide-y divide-slate-100">
                 {group.items.map((rule) => (
-                  <div key={rule.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
+                  <Appear motion="row" key={rule.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
                     <code className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{rule.keyword}</code>
                     <span className="text-sm text-slate-400">→</span>
                     <span className="text-sm font-medium text-slate-700">{rule.category_name}</span>
@@ -1708,7 +1715,7 @@ export default function SettingsPage() {
                         <Trash2 size={15} />
                       </button>
                     </div>
-                  </div>
+                  </Appear>
                 ))}
               </div>
             </section>

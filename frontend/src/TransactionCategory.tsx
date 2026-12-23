@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, RotateCcw, Undo2 } from "lucide-react";
 import { api } from "./api";
@@ -60,7 +59,7 @@ export default function TransactionCategory({ transaction, categories, onSaved }
       {undoCategory && <Button variant="ghost" icon={<Undo2 size={16} />} label="復原此筆" className="size-8" onClick={() => change.mutate({ categoryId: undoCategory.id, previousCategoryId: savedCategoryId, rememberMerchant: false, undo: true })} />}
       {hasCreatedRule && <span className="sr-only">復原只還原此筆；店家規則可至設定移除。</span>}
     </div>}
-    {createPortal(<Dialog open={editing} onClose={() => { if (!change.isPending) setEditing(false); }} title="變更分類" description="只調整這筆交易，其他歷史交易不受影響。">
+    <Dialog open={editing} onClose={() => { if (!change.isPending) setEditing(false); }} title="變更分類" description="只調整這筆交易，其他歷史交易不受影響。">
       <form className="space-y-5 pb-4 sm:pb-0" onSubmit={(event) => {
         event.preventDefault();
         if (change.isPending) return;
@@ -85,6 +84,6 @@ export default function TransactionCategory({ transaction, categories, onSaved }
           <Button type="submit" icon={<Check size={22} />} label={change.isPending ? "儲存中…" : "儲存分類"} busy={change.isPending} className="size-12" disabled={change.isPending || (!remember && selected === String(savedCategoryId || "")) || (remember && !selected)} />
         </div>
       </form>
-    </Dialog>, document.body)}
+    </Dialog>
   </div>;
 }
