@@ -163,6 +163,7 @@ The Gmail `gmail.readonly` scope is restricted. Making the application available
 - Personal databases, environment files, credentials, and generated logs are excluded from Git.
 - Gmail access is read-only and user-configured.
 - Financial data remains local unless cloud deployment is explicitly configured.
+- On Postgres, every start turns on row level security for each of the app's tables, so a host's own public web API (such as Supabase's) cannot read or change them. There are deliberately no policies: the app owns the tables and is not affected.
 - Anonymous demo mode is the recommended option for presentations and grading.
 
 No open-source license is currently granted. The source code is publicly viewable for portfolio and evaluation purposes; all rights are reserved unless stated otherwise.
