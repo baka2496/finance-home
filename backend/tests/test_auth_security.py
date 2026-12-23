@@ -43,6 +43,8 @@ def test_hosted_api_is_fail_closed_and_reports_session_expiry(
         "/api/health",
         "/api/auth/login",
         "/api/auth/status",
+        "/api/auth/passkey/options",
+        "/api/auth/passkey/login",
         "/api/automation/sync",
         "/api/email/gmail/callback",
     }

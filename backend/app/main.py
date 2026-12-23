@@ -33,6 +33,7 @@ from sqlalchemy import delete, func, inspect as sqlalchemy_inspect, select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
+from . import passkeys
 from .database import (
     APP_MODE,
     ROOT_DIR,
@@ -48,6 +49,7 @@ from .database import (
     EmailCardRule,
     FxRate,
     IgnoredRecurringExpense,
+    Passkey,
     Position,
     RecurringExpense,
     Transaction,
@@ -62,6 +64,8 @@ from .schemas import (
     AccountCreate,
     AccountUpdate,
     AuthLogin,
+    PasskeyAnswer,
+    PasskeyRegistration,
     BalanceCreate,
     BinanceConnectionCreate,
     CategoryUpdate,
@@ -270,6 +274,10 @@ PUBLIC_API_PATHS = frozenset(
         "/api/health",
         "/api/auth/login",
         "/api/auth/status",
+        # Logging in with Face ID happens before there is a session. Adding or
+        # removing a device (/api/auth/passkeys) is not public.
+        "/api/auth/passkey/options",
+        "/api/auth/passkey/login",
         AUTOMATION_SYNC_PATH,
         # OAuth redirects cannot carry the app bearer token. This callback is
         # protected separately by the short-lived state value stored at setup.
@@ -658,12 +666,96 @@ def auth_login(payload: AuthLogin):
         return {"token": "local-mode", "session_expires_at": None}
     if not secrets.compare_digest(payload.password, FINANCE_APP_PASSWORD):
         raise HTTPException(401, "密碼錯誤")
+    return _new_session()
+
+
+def _new_session() -> dict[str, str | None]:
     token = create_auth_token()
     token_payload = _valid_auth_payload(token)
     expires_at = datetime.fromtimestamp(
         int(token_payload["exp"]), tz=timezone.utc
     ).isoformat() if token_payload else None
     return {"token": token, "session_expires_at": expires_at}
+
+
+def passkey_site(request: Request) -> passkeys.Site | None:
+    """Our website, when it can use passkeys and the server requires a login."""
+    if not auth_required() or auth_configuration_errors():
+        return None
+    # Browsers leave Origin out when a page reads from its own server.
+    origin = request.headers.get("Origin") or str(request.base_url).rstrip("/")
+    return passkeys.site_for(origin, configured_origins)
+
+
+def require_passkey_site(request: Request) -> passkeys.Site:
+    site = passkey_site(request)
+    if not site:
+        raise HTTPException(409, "這個網址不能使用 Face ID 登入，請改用密碼")
+    return site
+
+
+@app.post("/api/auth/passkey/options")
+def passkey_login_options(request: Request, db: DB):
+    site = passkey_site(request)
+    if not site or not passkeys.has_passkey(db, site):
+        return {"available": False, "options": None}
+    return {"available": True, "options": passkeys.login_options(site, FINANCE_AUTH_SECRET)}
+
+
+@app.post("/api/auth/passkey/login")
+def passkey_login(payload: PasskeyAnswer, request: Request, db: DB):
+    site = require_passkey_site(request)
+    try:
+        passkey = passkeys.login(db, site, FINANCE_AUTH_SECRET, payload.credential)
+    except passkeys.PasskeyError:
+        # One message for every reason, so a stranger learns nothing from it.
+        raise HTTPException(401, "Face ID 驗證沒有通過，請再試一次或改用密碼") from None
+    # The number only lets the settings page mark "this device" in the list.
+    return {**_new_session(), "passkey_id": passkey.id}
+
+
+def _passkey_payload(passkey: Passkey) -> dict[str, Any]:
+    return {
+        "id": passkey.id,
+        "name": passkey.name,
+        "created_at": passkey.created_at,
+        "last_used_at": passkey.last_used_at,
+    }
+
+
+@app.get("/api/auth/passkeys")
+def list_passkeys(request: Request, db: DB):
+    site = passkey_site(request)
+    if not site:
+        return {"supported": False, "items": []}
+    rows = db.scalars(select(Passkey).where(Passkey.rp_id == site.rp_id).order_by(Passkey.id)).all()
+    return {"supported": True, "items": [_passkey_payload(row) for row in rows]}
+
+
+@app.post("/api/auth/passkeys/options")
+def passkey_registration_options(request: Request, db: DB):
+    return passkeys.registration_options(db, require_passkey_site(request), FINANCE_AUTH_SECRET)
+
+
+@app.post("/api/auth/passkeys", status_code=201)
+def add_passkey(payload: PasskeyRegistration, request: Request, db: DB):
+    site = require_passkey_site(request)
+    try:
+        passkey = passkeys.register(db, site, FINANCE_AUTH_SECRET, payload.credential, payload.name)
+    except (passkeys.PasskeyError, IntegrityError):
+        db.rollback()
+        raise HTTPException(400, "Face ID 沒有啟用成功，請再試一次") from None
+    return _passkey_payload(passkey)
+
+
+@app.delete("/api/auth/passkeys/{passkey_id}")
+def delete_passkey(passkey_id: int, db: DB):
+    passkey = db.get(Passkey, passkey_id)
+    if not passkey:
+        raise HTTPException(404, "找不到這台裝置")
+    db.delete(passkey)
+    db.commit()
+    return {"ok": True}
 
 
 @app.get("/api/automation/status")
