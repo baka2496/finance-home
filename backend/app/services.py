@@ -13,7 +13,7 @@ import time
 import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import urlencode
 
@@ -54,6 +54,7 @@ from .database import (
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
+FX_RATE_STEP = Decimal("0.00000001")  # fx_rates.rate_to_twd keeps 8 decimals
 OWNER_LABELS = {"me": "我", "partner": "小居"}
 
 DEFAULT_CATEGORIES = [
@@ -4482,7 +4483,7 @@ def refresh_fx_rates(db: Session) -> dict[str, Any]:
     url = "https://cpx.cbc.gov.tw/API/DataAPI/Get?FileName=BP01D01"
     payload = httpx.get(url, timeout=30, follow_redirects=True).json()
     rows = payload["data"]["dataSets"][-400:]
-    saved = 0
+    days: list[tuple[date, dict[str, Decimal]]] = []
     for row in rows:
         try:
             rate_date = datetime.strptime(row[0], "%Y%m%d").date()
@@ -4505,23 +4506,39 @@ def refresh_fx_rates(db: Session) -> dict[str, Any]:
                 "EUR": usd_twd * Decimal(row[14]),
                 "VND": usd_twd / Decimal(row[18]),
             }
-            for currency, rate in values.items():
-                current = db.scalar(
-                    select(FxRate).where(
-                        FxRate.currency == currency, FxRate.rate_date == rate_date
-                    )
-                )
-                if current and current.manual:
-                    continue
-                if not current:
-                    current = FxRate(currency=currency, rate_date=rate_date)
-                    db.add(current)
-                current.rate_to_twd = rate
-                current.source = "CBC"
-                current.manual = False
-                saved += 1
+            # Rounded like the column, or every unchanged rate would look changed
+            # and be written again.
+            days.append((rate_date, {
+                currency: rate.quantize(FX_RATE_STEP, rounding=ROUND_HALF_UP)
+                for currency, rate in values.items()
+            }))
         except (InvalidOperation, IndexError, ValueError, ZeroDivisionError):
             continue
+
+    # One query for all the days: one per rate was 6,400 trips to the cloud
+    # database, which took over 5 minutes.
+    known: dict[tuple[str, date], FxRate] = {}
+    if days:
+        known = {
+            (item.currency, item.rate_date): item
+            for item in db.scalars(
+                select(FxRate).where(FxRate.rate_date >= min(day for day, _ in days))
+            )
+        }
+    saved = 0
+    for rate_date, values in days:
+        for currency, rate in values.items():
+            current = known.get((currency, rate_date))
+            if current and current.manual:
+                continue
+            if not current:
+                current = FxRate(currency=currency, rate_date=rate_date)
+                db.add(current)
+                known[currency, rate_date] = current
+            current.rate_to_twd = rate
+            current.source = "CBC"
+            current.manual = False
+            saved += 1
     db.commit()
     return {"saved": saved, "latest_date": rows[-1][0] if rows else None}
 
