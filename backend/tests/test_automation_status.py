@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -61,3 +62,56 @@ def test_updated_exchange_is_success(isolated_session, monkeypatch: pytest.Monke
     status, result = _status(isolated_session)
     assert status == "success"
     assert result["exchanges_updated"] == 1
+
+
+def _reminder(Session, monkeypatch: pytest.MonkeyPatch, *, token: str = "test-token", **settings: str) -> dict[str, Any] | None:
+    monkeypatch.setenv("FINANCE_AUTOMATION_TOKEN", token)
+    with Session() as db:
+        for key, value in settings.items():
+            db.merge(AppSetting(key=f"automation:{key}", value=value))
+        db.commit()
+        # Nobody's data is up to date, so the reminder is there for every owner.
+        found = [
+            next((item for item in main_module.actionable_reminders(db, owner) if item["id"] == "automation"), None)
+            for owner in ("all", "me", "partner")
+        ]
+    assert found[0] == found[1] == found[2]
+    return found[0]
+
+
+def _hours_ago(hours: float) -> str:
+    return (datetime.utcnow() - timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
+def test_overview_says_when_the_hourly_update_has_stopped(isolated_session, monkeypatch: pytest.MonkeyPatch):
+    # 2026-12: a deploy dropped the hourly job. For 13 days only the Settings page showed it.
+    reminder = _reminder(isolated_session, monkeypatch, last_run_at=_hours_ago(13 * 24 + 1), last_status="warning")
+    assert reminder == {"id": "automation", "label": "自動更新已停 13 天", "action": "查看同步狀態", "href": "/settings#exchange", "tone": "warning"}
+    assert _reminder(isolated_session, monkeypatch, last_run_at=_hours_ago(7.5))["label"] == "自動更新已停 7 小時"
+
+
+def test_short_gaps_and_manual_mode_do_not_warn(isolated_session, monkeypatch: pytest.MonkeyPatch):
+    assert _reminder(isolated_session, monkeypatch) is None
+    assert _reminder(isolated_session, monkeypatch, last_run_at=_hours_ago(5.9)) is None
+    assert _reminder(isolated_session, monkeypatch, last_run_at="invalid") is None
+    # Without a token there is no hourly update that could have stopped.
+    assert _reminder(isolated_session, monkeypatch, token="", last_run_at=_hours_ago(100)) is None
+
+
+def test_runs_that_break_off_every_hour_still_count_as_stopped(isolated_session, monkeypatch: pytest.MonkeyPatch):
+    _run_with_exchange_result(monkeypatch, {"updated": True, "skipped": False, "warnings": []})
+    assert _reminder(isolated_session, monkeypatch) is None
+    completed = _hours_ago(9)
+    with isolated_session() as db:
+        db.get(AppSetting, "automation:last_completed_at").value = completed
+        db.commit()
+
+    def broken(db):
+        raise RuntimeError("資料庫忙碌")
+
+    monkeypatch.setattr(main_module, "binance_connection_statuses", broken)
+    main_module.run_automatic_updates()
+    with isolated_session() as db:
+        assert db.get(AppSetting, "automation:last_status").value == "failed"
+        assert db.get(AppSetting, "automation:last_run_at").value > completed
+    assert _reminder(isolated_session, monkeypatch)["label"] == "自動更新已停 9 小時"
