@@ -146,7 +146,7 @@ Netlify sets `VITE_DEPLOYMENT=cloud` and rejects the build unless `VITE_AUTH_REQ
 
 ### Face ID login
 
-Log in with the password once, then open 設定 → Face ID 登入 on the phone and switch it on. This uses passkeys (WebAuthn): the face check happens on the device, and the server stores only a public key in the `passkeys` table, which cannot be used to log in. The password keeps working. A passkey belongs to one website address: the page's origin must be listed in `FINANCE_ALLOWED_ORIGINS`, and after a change of address every device has to be switched on again. Removing a device in the settings blocks its passkey immediately, but does not end sessions that are already open.
+Log in with the password once, then tap the Face ID card on the home page (iPhone and iPad), or open 設定 → Face ID 登入 on any device and switch it on. This uses passkeys (WebAuthn): the face check happens on the device, and the server stores only a public key in the `passkeys` table, which cannot be used to log in. The password keeps working. A passkey belongs to one website address: the page's origin must be listed in `FINANCE_ALLOWED_ORIGINS`, and after a change of address every device has to be switched on again. Removing a device in the settings blocks its passkey immediately, but does not end sessions that are already open.
 
 ## Gmail credit-card synchronization
 

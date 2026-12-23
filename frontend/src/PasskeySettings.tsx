@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Laptop, ScanFace, Smartphone, Trash2 } from "lucide-react";
+import { CircleCheck, Laptop, ScanFace, Smartphone, Trash2, X } from "lucide-react";
 import { api } from "./api";
-import { deviceCanRegister, forgetPasskeyHere, type PasskeyDevice, passkeyHere, type PasskeyList, registerPasskey, rememberPasskeyHere, wasCancelled } from "./passkey";
+import { deviceCanRegister, deviceName, forgetPasskeyHere, type PasskeyDevice, passkeyHere, type PasskeyList, registerPasskey, rememberPasskeyHere, wasCancelled } from "./passkey";
 import { Button, Card } from "./ui";
 
 const KEY = ["passkeys"];
 
 /** null when there is nothing to show: no login needed, or no device set up and this one cannot be. */
-export function usePasskeys() {
-  const list = useQuery({ queryKey: KEY, queryFn: () => api<PasskeyList>("/auth/passkeys") });
+export function usePasskeys(enabled = true) {
+  const list = useQuery({ queryKey: KEY, queryFn: () => api<PasskeyList>("/auth/passkeys"), enabled });
   const [canRegister, setCanRegister] = useState(false);
   useEffect(() => {
     let current = true;
@@ -22,13 +22,9 @@ export function usePasskeys() {
 
 const day = (value: string) => new Date(`${value}Z`).toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei" });
 
-export default function PasskeySettings({ items, canRegister, notify }: {
-  items: PasskeyDevice[];
-  canRegister: boolean;
-  notify: (text: string, tone?: "success" | "warning" | "error") => void;
-}) {
+function useAddPasskey(items: PasskeyDevice[], notify: (text: string, tone?: "success" | "error") => void) {
   const client = useQueryClient();
-  const add = useMutation({
+  return useMutation({
     mutationFn: registerPasskey,
     onSuccess: (added) => {
       // The device only says "already have one", not which; with a single one there is no doubt.
@@ -40,6 +36,49 @@ export default function PasskeySettings({ items, canRegister, notify }: {
       if (!wasCancelled(cause)) notify(cause instanceof Error && !(cause instanceof DOMException) ? cause.message : "這台裝置無法啟用 Face ID", "error");
     },
   });
+}
+
+const PROMPT_OFF = "finance:passkey-prompt-off";
+
+/**
+ * One tap on the home page. A login lasts 30 days, so an iPhone rarely shows the login
+ * page, and nobody finds the switch three levels down in the settings (2026-12-23).
+ */
+export function PasskeyPrompt() {
+  const [wanted, setWanted] = useState(() =>
+    /iPhone|iPad/.test(deviceName()) && passkeyHere() === null && !localStorage.getItem(PROMPT_OFF));
+  const passkeys = usePasskeys(wanted);
+  const [said, setSaid] = useState<{ text: string; tone: "success" | "error" } | null>(null);
+  const close = () => { localStorage.setItem(PROMPT_OFF, "1"); setWanted(false); };
+  const add = useAddPasskey(passkeys?.items ?? [], (text, tone = "success") => {
+    if (tone === "success") localStorage.setItem(PROMPT_OFF, "1");
+    setSaid({ text, tone });
+  });
+  if (!wanted || !passkeys?.canRegister) return null;
+  const done = said?.tone === "success";
+  return (
+    <Card className="mb-5 flex items-center gap-2 p-4">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-ink">{done ? <span role="status">{said.text}</span> : "用 Face ID 登入"}</p>
+        {said?.tone === "error" && <p role="alert" className="mt-0.5 text-sm text-red-600">{said.text}</p>}
+      </div>
+      {done ? <CircleCheck size={24} className="mx-2.5 shrink-0 text-emerald-700" aria-hidden="true" /> : (
+        <>
+          <Button variant="ghost" icon={<X size={18} />} label="不用 Face ID" disabled={add.isPending} onClick={close} />
+          <Button icon={<ScanFace size={22} />} label="啟用 Face ID 登入" busy={add.isPending} disabled={add.isPending} onClick={() => { setSaid(null); add.mutate(); }} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+export default function PasskeySettings({ items, canRegister, notify }: {
+  items: PasskeyDevice[];
+  canRegister: boolean;
+  notify: (text: string, tone?: "success" | "warning" | "error") => void;
+}) {
+  const client = useQueryClient();
+  const add = useAddPasskey(items, notify);
   const remove = useMutation({
     mutationFn: (id: number) => api(`/auth/passkeys/${id}`, { method: "DELETE" }),
     onSuccess: (_, id) => {
