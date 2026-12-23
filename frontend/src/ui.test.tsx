@@ -88,3 +88,16 @@ describe("custom date pickers", () => {
     expect(screen.getByText("2026年8月")).toBeTruthy();
   });
 });
+
+describe("typing a year in the calendar", () => {
+  it.each([["date", DateInput, "2026-12-24"], ["month", MonthInput, "2026-12"]] as const)("keeps the cursor in the year field after every digit (%s)", async (_kind, Picker, value) => {
+    const user = userEvent.setup();
+    render(<Picker aria-label="picker" defaultValue={value} />);
+    await user.click(screen.getByRole("button", { name: /picker/ }));
+    const year = screen.getByLabelText<HTMLInputElement>("跳至年份");
+    await user.tripleClick(year);
+    await user.keyboard("2025");
+    expect(document.activeElement).toBe(year);
+    expect(year.value).toBe("2025");
+  });
+});

@@ -277,12 +277,16 @@ function onRowClick(event: MouseEvent) {
   setFold(details, !details.open || details.hasAttribute("data-folding-shut"));
 }
 
-/** Fades in whatever was just put on the page, unless it or something around it is already moving. Runs before it is painted. */
+/**
+ * Fades in whatever was just put on the page, unless it or something around it has just started to move.
+ * Something in the second half of its own fade is nearly solid, so what loads into it by then needs its own.
+ * Runs before it is painted.
+ */
 function fadeInNew(changes: MutationRecord[]) {
   const moving = new Map<Element, boolean>();
   const isMoving = (node: Element | null): boolean => {
     if (!node || node === document.body) return false;
-    if (!moving.has(node)) moving.set(node, node.getAnimations().length > 0 || isMoving(node.parentElement));
+    if (!moving.has(node)) moving.set(node, node.getAnimations().some((item) => !(Number(item.currentTime) > ENTER_MS / 2)) || isMoving(node.parentElement));
     return moving.get(node)!;
   };
   for (const { addedNodes } of changes) {

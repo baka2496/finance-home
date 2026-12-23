@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Appear, installMotion, Swap, useFold, withScreenFade } from "./motion";
 import { Button, DateInput, Dialog, Select } from "./ui";
 
-type Played = { node: Element; frames: Record<string, unknown>[]; finish: () => void };
+type Played = { node: Element; frames: Record<string, unknown>[]; finish: () => void; currentTime?: number };
 let played: Played[] = [];
 let uninstall = () => {};
 
@@ -166,6 +166,21 @@ describe("what opens comes in, what closes goes out", () => {
     expect(playedOn(screen.getByText("inside 1"))).toHaveLength(0);
     await click(screen.getByText("more"));
     expect(playedOn(screen.getByTestId("new"))).toHaveLength(1); // an update is not an appearance
+  });
+
+  it("what loads while the page itself fades in joins that fade early on, and gets its own near the end", async () => {
+    function Page() {
+      const [parts, setParts] = useState(0);
+      return <div data-testid="page"><button onClick={() => setParts(parts + 1)}>load</button>{parts > 0 && <p>early</p>}{parts > 1 && <p>late</p>}</div>;
+    }
+    await show(<Page />);
+    const fade: Played = { node: screen.getByTestId("page"), frames: [], finish: () => {}, currentTime: 40 };
+    played.push(fade);
+    await click(screen.getByText("load"));
+    expect(playedOn(screen.getByText("early"))).toHaveLength(0);
+    fade.currentTime = 230;
+    await click(screen.getByText("load"));
+    expect(playedOn(screen.getByText("late"))).toHaveLength(1);
   });
 
   it("nothing is left behind when the page around it goes away", async () => {

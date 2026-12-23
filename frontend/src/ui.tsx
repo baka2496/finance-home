@@ -290,10 +290,12 @@ function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: O
       }
       if (event.key === "Tab") trapFocus(event, panelRef.current);
     };
-    panelRef.current?.focus();
     document.addEventListener("keydown", closeWithEscape, true);
     return () => document.removeEventListener("keydown", closeWithEscape, true);
   }, [anchorRef, onClose]);
+
+  // Only on opening: onClose is a new function on every update, which took the cursor out of the year field after one digit.
+  useEffect(() => panelRef.current?.focus(), []);
 
   return (
     <Appear
@@ -306,7 +308,7 @@ function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: O
         data-picker-popover="true"
         tabIndex={-1}
         className={cn(
-          "fixed border border-slate-200 bg-white p-4 text-slate-800 shadow-2xl",
+          "fixed border border-slate-200 bg-white p-4 text-slate-800 shadow-2xl outline-none",
           position.compact
             ? "motion-sheet inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom,0px))] rounded-3xl"
             : "motion-drop rounded-2xl",
@@ -421,7 +423,7 @@ export function DateInput({
           </button>
           <div className="flex min-w-0 items-center gap-1">
             <input aria-label="跳至年份" type="number" min={1} max={9999} value={viewYear} className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-sm" onChange={(event) => { const next = Number(event.target.value); if (next >= 1 && next <= 9999) setViewYear(next); }} />
-            <Select aria-label="跳至月份" value={viewMonth} className="h-9 w-20 rounded-lg px-2 text-sm" onChange={(event) => setViewMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}月</option>)}</Select>
+            <Select aria-label="跳至月份" value={viewMonth} className="h-9 w-24 rounded-lg px-2 text-sm" onChange={(event) => setViewMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}月</option>)}</Select>
           </div>
           <button type="button" className={pickerIconButton} aria-label="下一個月" onClick={() => changeMonth(1)}>
             <ChevronRight size={19} />
