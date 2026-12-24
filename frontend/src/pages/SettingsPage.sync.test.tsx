@@ -64,3 +64,20 @@ it("replaces a cached green synchronization badge when the current status check 
   expect(screen.queryByText("每小時更新")).toBeNull();
   expect(screen.queryByText("自動更新中")).toBeNull();
 });
+
+// 2026-12-24 feedback: "why is it written twice?" The row that opens a section is its title already.
+it("every section says its title once: not again, nor its icon, inside the opened part", async () => {
+  show();
+  await screen.findAllByText("同步延遲");
+  const rows = [...document.querySelectorAll<HTMLElement>("h2 > button[aria-controls^='settings-']")];
+  expect(rows.map((row) => row.querySelector(".font-bold")?.textContent)).toEqual(["外觀模式", "資料備份", "行情與匯率", "交易所同步", "信用卡自動記帳", "自動分類", "分類圖示"]);
+  const iconName = (svg: Element) => [...svg.classList].find((name) => /^lucide-./.test(name));
+  for (const row of rows) {
+    const title = row.querySelector(".font-bold")!.textContent!;
+    const content = document.getElementById(row.getAttribute("aria-controls")!)!;
+    expect([...content.querySelectorAll("h1, h2")].map((heading) => heading.textContent), title).toEqual([]);
+    expect([...content.querySelectorAll("*")].filter((node) => node.textContent?.trim() === title), title).toEqual([]);
+    const decorations = [...content.querySelectorAll("svg")].filter((svg) => !svg.closest("button")).map(iconName);
+    expect(decorations, title).not.toContain(iconName(row.querySelector("svg")!));
+  }
+});

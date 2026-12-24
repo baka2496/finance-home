@@ -221,11 +221,11 @@ input[type="time"]::-webkit-date-and-time-value {
   transition: transform 180ms ease;
 }
 
-.settings-mobile-section.is-open > .settings-mobile-section-summary {
+.settings-mobile-section.is-open .settings-mobile-section-summary {
   background: #f7f7f9;
 }
 
-.settings-mobile-section.is-open > .settings-mobile-section-summary .settings-mobile-section-chevron {
+.settings-mobile-section.is-open .settings-mobile-section-summary .settings-mobile-section-chevron {
   transform: rotate(180deg);
 }
 
@@ -246,7 +246,7 @@ input[type="time"]::-webkit-date-and-time-value {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
 }
 
-.dark .settings-mobile-section.is-open > .settings-mobile-section-summary {
+.dark .settings-mobile-section.is-open .settings-mobile-section-summary {
   background: rgb(255 255 255 / 3%);
 }
 
@@ -316,11 +316,11 @@ input[type="time"]::-webkit-date-and-time-value {
     transition: transform 180ms ease;
   }
 
-  .settings-mobile-section.is-open > .settings-mobile-section-summary {
+  .settings-mobile-section.is-open .settings-mobile-section-summary {
     background: #f7f7f9;
   }
 
-  .settings-mobile-section.is-open > .settings-mobile-section-summary .settings-mobile-section-chevron {
+  .settings-mobile-section.is-open .settings-mobile-section-summary .settings-mobile-section-chevron {
     transform: rotate(180deg);
   }
 
@@ -365,7 +365,7 @@ input[type="time"]::-webkit-date-and-time-value {
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
   }
 
-  .dark .settings-mobile-section.is-open > .settings-mobile-section-summary {
+  .dark .settings-mobile-section.is-open .settings-mobile-section-summary {
     background: rgb(255 255 255 / 3%);
   }
 

@@ -90,6 +90,7 @@ interface ExchangeSyncResult {
   errors: string[];
 }
 
+/** The row is the section's title, so the content must not say it (or show its icon) again. */
 function MobileSettingsSection({
   id,
   icon,
@@ -117,20 +118,22 @@ function MobileSettingsSection({
   }, [location.hash, id]);
   return (
     <section id={`settings-${id}`} className={cn("settings-mobile-section", open && "is-open")}>
-      <button
-        type="button"
-        className="settings-mobile-section-summary"
-        aria-expanded={open}
-        aria-controls={`settings-${id}-content`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="settings-mobile-section-icon">{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className="font-bold text-ink">{title}</span>
-        </span>
-        {status && <span className={cn("settings-mobile-section-status shrink-0", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{warning ? <AlertCircle size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}<span className="sr-only">{status}</span></span>}
-        <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
-      </button>
+      <h2>
+        <button
+          type="button"
+          className="settings-mobile-section-summary"
+          aria-expanded={open}
+          aria-controls={`settings-${id}-content`}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="settings-mobile-section-icon">{icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="font-bold text-ink">{title}</span>
+          </span>
+          {status && <span className={cn("settings-mobile-section-status shrink-0", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{warning ? <AlertCircle size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}<span className="sr-only">{status}</span></span>}
+          <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
+        </button>
+      </h2>
       <div
         ref={contentRef}
         id={`settings-${id}-content`}
@@ -803,11 +806,7 @@ export default function SettingsPage() {
         status={theme === "dark" ? "深色" : "淺色"}
       >
       <Card className="settings-detail-card mb-6 p-6">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-bold text-ink">外觀模式</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-1.5" role="group" aria-label="外觀模式">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-1.5 sm:max-w-xs" role="group" aria-label="外觀模式">
             <button
               type="button"
               aria-pressed={theme === "light"}
@@ -837,7 +836,6 @@ export default function SettingsPage() {
               <Moon size={19} aria-hidden="true" />
             </button>
           </div>
-        </div>
       </Card>
       </MobileSettingsSection>
 
@@ -861,13 +859,8 @@ export default function SettingsPage() {
         >
         <Card className="settings-detail-card p-6">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-            <div className="flex items-start gap-4">
-              <div className="rounded-xl bg-accent-soft p-3 text-accent"><Database size={20} /></div>
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-ink">資料備份</h2>
-                  <Badge tone="green">最重要</Badge>
-                </div>
+                <Badge tone="green">最重要</Badge>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                   匯出帳戶、交易、投資與分類。還原時會先請你再次確認。
                 </p>
@@ -875,7 +868,6 @@ export default function SettingsPage() {
                   上次匯出：{lastBackupAt || "尚未在這台瀏覽器匯出"}
                 </p>
               </div>
-            </div>
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
               <Button icon={<Download size={20} className={backupPending ? "animate-pulse" : ""} />} label={backupPending ? "正在準備備份…" : "匯出備份"} onClick={downloadBackup} disabled={backupPending} />
               <Button
@@ -919,13 +911,7 @@ export default function SettingsPage() {
           status={latestFxDate || "尚未更新"}
         >
         <Card className="settings-detail-card p-6">
-          <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-accent-soft p-3 text-accent"><RefreshCw size={20} /></div>
-            <div className="flex-1">
-              <h2 className="font-bold text-ink">行情與匯率</h2>
-            </div>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-100 p-4">
               <p className="text-xs text-slate-400">美股行情</p>
               <div className="mt-2"><Badge tone="green">自動更新</Badge></div>
@@ -954,11 +940,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-          <div className="flex items-start gap-4">
-            <div className="rounded-2xl bg-amber-50 p-3 text-amber-700"><Bitcoin size={20} /></div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-ink">交易所自動同步</h2>
                 <Badge tone={binanceConnections.data?.some((item) => item.connected) ? "green" : "amber"}>
                   {binanceConnections.isError ? "無法確認連線狀態" : binanceConnections.isPending ? "載入中" : binanceConnections.data?.some((item) => item.connected) ? "已連接" : "尚未連接"}
                 </Badge>
@@ -973,7 +956,6 @@ export default function SettingsPage() {
                 連接時請使用唯讀金鑰，並關閉交易與提領權限。
               </p>
             </div>
-          </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {binanceConnections.data?.some((item) => item.connected) && (
               <Button
@@ -1131,11 +1113,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-          <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-accent-soft p-3 text-accent"><Mail size={20} /></div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-ink">信用卡郵件自動記帳</h2>
                 <Badge tone={gmail.data?.connected ? "green" : "amber"}>
                   {gmail.isError ? "無法確認連線狀態" : gmail.isPending ? "載入中" : gmail.data?.reconnect_required ? "授權已到期" : gmail.data?.connected ? "已連接" : "尚未連接 Gmail"}
                 </Badge>
@@ -1152,7 +1131,6 @@ export default function SettingsPage() {
                 唯讀取信；到期只在財務居記帳，不會向銀行發動付款。
               </p>
             </div>
-          </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {gmail.data?.connected && !gmail.data.reconnect_required ? (
               <>
@@ -1640,18 +1618,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 overflow-hidden">
         <div className="border-b border-slate-100 px-6 py-5">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><BookOpen size={18} /></div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-ink">自動分類</h2>
-                  <Badge>{rules.data?.filter((rule) => !rule.is_default).length || 0} 項我的自動分類</Badge>
-                </div>
-                <p className="mt-1 text-xs text-slate-400">輸入常見店名，下次出現時會自動分類；內建規則會在背景運作。</p>
-              </div>
-            </div>
-          </div>
+          <Badge>{rules.data?.filter((rule) => !rule.is_default).length || 0} 項我的自動分類</Badge>
+          <p className="mt-2 text-xs text-slate-400">輸入常見店名，下次出現時會自動分類；內建規則會在背景運作。</p>
           <form className="mt-5 space-y-4" onSubmit={submitRule}>
             <div className="grid gap-3 lg:grid-cols-3">
               <Field label="店家關鍵字">
