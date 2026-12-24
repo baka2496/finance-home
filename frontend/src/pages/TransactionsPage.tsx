@@ -44,6 +44,7 @@ import QuickTransactionForm, { clearQuickDraft, readRememberedTransactionAccount
 import { invalidateFinanceData } from "../appQueries";
 import { readTransactionFilters, saveTransactionFilters, transactionFilterParams, transactionSourceLabel, type TransactionFilters } from "../transactionFilters";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "../date";
+import { Appear, Swap } from "../motion";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, CsvInspection, Transaction, TransactionPage } from "../types";
 import {
@@ -315,7 +316,8 @@ export default function TransactionsPage() {
   }, [accountTransferOpen, accounts.data, ownerFilter, transferFromAccountId, transferToAccountId]);
 
   const filteredTransactions = transactions.data?.items || [];
-  useTransactionScroll(JSON.stringify([ownerFilter, month, accountFilter, searchQuery, page, onlyUnclassified, showTransfers, excluded]), Boolean(transactions.data));
+  const listScope = JSON.stringify([ownerFilter, month, accountFilter, searchQuery, page, onlyUnclassified, showTransfers, excluded]);
+  useTransactionScroll(listScope, Boolean(transactions.data));
   const importMappingReady = Boolean(
     mapping.date && mapping.description && (mapping.amount || mapping.debit || mapping.credit),
   );
@@ -598,7 +600,8 @@ export default function TransactionsPage() {
       />
 
       {pendingCsvBalances.data?.map((pending) => (
-        <div
+        <Appear
+          motion="row"
           key={pending.account_id}
           className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between"
         >
@@ -614,7 +617,7 @@ export default function TransactionsPage() {
             onClick={() => applyPendingCsvBalance.mutate(pending.account_id)}
             disabled={applyPendingCsvBalance.isPending}
           />
-        </div>
+        </Appear>
       ))}
 
       {applyPendingCsvBalance.isError && (
@@ -657,7 +660,7 @@ export default function TransactionsPage() {
             aria-expanded={advancedFiltersOpen}
           />
         </div>
-        {advancedFiltersOpen && <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+        {advancedFiltersOpen && <Appear motion="grow" className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           <Button variant={month === currentMonth ? "secondary" : "ghost"} icon={<CalendarDays size={19} />} label="本月" aria-pressed={month === currentMonth} onClick={() => setMonth(currentMonth)} />
           <Button variant={!month ? "secondary" : "ghost"} icon={<CalendarRange size={19} />} label="所有月份" aria-pressed={!month} onClick={() => setMonth("")} />
           <Button variant={excluded ? "secondary" : "ghost"} icon={<ArchiveX size={19} />} label={excluded ? "返回一般交易" : "查看已排除"} aria-pressed={excluded} onClick={() => setFilters((value) => ({ ...value, excluded: !excluded, onlyUnclassified: false, page: 1 }))} />
@@ -665,16 +668,17 @@ export default function TransactionsPage() {
           {unclassifiedCount > 0 && <Button variant="ghost" icon={<Sparkles size={19} className={reclassifyTransactions.isPending ? "animate-pulse" : ""} />} label={reclassifyTransactions.isPending ? "整理中…" : `自動整理 ${unclassifiedCount} 筆未分類`} badge={unclassifiedCount} disabled={reclassifyTransactions.isPending} onClick={() => { setClassificationMessage(""); reclassifyTransactions.mutate(); }} />}
           <Button variant="ghost" icon={<Link2 size={19} />} label="尋找帳戶間轉帳" disabled={excluded} onClick={() => setTransferOpen(true)} />
           {(search || accountFilter || onlyUnclassified) && <Button variant="ghost" icon={<FilterX size={19} />} label="清除篩選" onClick={() => setFilters((value) => ({ ...value, search: "", account: "", onlyUnclassified: false, page: 1 }))} />}
-        </div>}
+        </Appear>}
         {(transactions.isFetching || search !== searchQuery) && (
-          <div
+          <Appear
+            motion="grow"
             className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"
             role="status"
             aria-live="polite"
           >
             <RefreshCw className="animate-spin" size={15} aria-hidden="true" />
             <span className="sr-only">正在載入 {month ? monthLabel(month) : "所有月份"}的交易…</span>
-          </div>
+          </Appear>
         )}
       </Card>
 
@@ -690,6 +694,7 @@ export default function TransactionsPage() {
         </p>
         {unclassifiedCount > 0 && (
           <Button
+           
             variant={onlyUnclassified ? "secondary" : "ghost"}
             icon={<CircleAlert size={19} className="text-amber-600" />}
             label={onlyUnclassified ? "顯示全部交易" : `只看未分類（${unclassifiedCount}）`}
@@ -710,7 +715,7 @@ export default function TransactionsPage() {
         )}
       </div>
       {(classificationMessage || reclassifyTransactions.isError) && (
-        <div className={`mb-5 rounded-xl px-4 py-3 text-sm ${
+        <Appear motion="grow" className={`mb-5 rounded-xl px-4 py-3 text-sm ${
           reclassifyTransactions.isError
             ? "bg-red-50 text-red-700"
             : "bg-emerald-50 text-emerald-700"
@@ -718,11 +723,12 @@ export default function TransactionsPage() {
           {reclassifyTransactions.isError
             ? (reclassifyTransactions.error as Error).message
             : classificationMessage}
-        </div>
+        </Appear>
       )}
 
       <Card className="overflow-hidden" aria-busy={transactions.isFetching}>
         {transactions.isError && transactions.data && <p role="alert" className="flex items-center gap-2 p-4 text-amber-700"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">更新失敗，保留上次載入的交易。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => transactions.refetch()} /></p>}
+        <Swap id={`${listScope} ${transactions.status}`}>
         {transactions.isError && !transactions.data ? (
           <EmptyState
             icon={<CircleAlert size={25} />}
@@ -881,6 +887,7 @@ export default function TransactionsPage() {
           </div>
           </>
         )}
+        </Swap>
       </Card>
 
       {correcting && <TransactionCorrection transaction={correcting} onClose={() => setCorrecting(null)} onSaved={(message) => { setCorrecting(null); setClassificationMessage(message); }} />}
@@ -894,6 +901,7 @@ export default function TransactionsPage() {
         <div className="mb-4 grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" role="group" aria-label="交易類型">
           <KindChoices active={manualScenario} disabled={createTransaction.isPending || createLoanPayment.isPending} onChoose={chooseManualScenario} />
         </div>
+        <Swap id={manualScenario ?? ""} resize>
         {manualScenario === "income" || manualScenario === "expense" ? (
           quickAccounts ? (
             <QuickTransactionForm key={`${ownerFilter}-${manualScenario}`} kind={manualScenario} accounts={quickAccounts} categories={categories.data || savedReference?.categories || []} owner={ownerFilter} pending={createTransaction.isPending} error={createTransaction.error?.message} onSubmit={submitManual} onCancel={closeManualDialog} />
@@ -994,6 +1002,7 @@ export default function TransactionsPage() {
             <FormActions onCancel={closeManualDialog} label="儲存還款" pending={createLoanPayment.isPending} disabled={loanAccountOptions.length === 0} />
           </form>
         )}
+        </Swap>
       </Dialog>
 
       <Dialog
@@ -1092,9 +1101,10 @@ export default function TransactionsPage() {
         description="選擇帳戶即可匯入，日期、摘要與金額會自動辨識。"
         size="lg"
       >
+        <Swap id={!inspection ? "file" : importResult ? "result" : "check"} resize>
         {!inspection ? (
           <div>
-            <label className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-8 text-center hover:border-emerald-400 hover:bg-emerald-50/40">
+            <label data-press className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-8 text-center hover:border-emerald-400 hover:bg-emerald-50/40">
               <div className="rounded-2xl bg-white p-4 text-emerald-700 shadow-sm">
                 <FileSpreadsheet size={28} />
               </div>
@@ -1281,6 +1291,7 @@ export default function TransactionsPage() {
             </div>
           </div>
         )}
+        </Swap>
       </Dialog>
 
       <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} title="帳戶間轉帳建議" description="相隔三天內、換算金額相反的不同帳戶交易。配對後不列入收支。" size="lg">
@@ -1289,7 +1300,7 @@ export default function TransactionsPage() {
         ) : (
           <div className="space-y-3">
             {suggestions.data.map((suggestion) => (
-              <div key={`${suggestion.from.id}-${suggestion.to.id}`} className="rounded-2xl border border-slate-200 p-4">
+              <Appear motion="row" key={`${suggestion.from.id}-${suggestion.to.id}`} className="rounded-2xl border border-slate-200 p-4">
                 <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
                   {[suggestion.from, suggestion.to].map((item, index) => (
                     <div key={item.id} className={index ? "sm:text-right" : ""}>
@@ -1306,7 +1317,7 @@ export default function TransactionsPage() {
                 <div className="mt-4 flex justify-end">
                   <Button variant="secondary" icon={<Check size={19} />} label="確認為轉帳" onClick={() => confirmTransfer.mutate(suggestion)} disabled={confirmTransfer.isPending} />
                 </div>
-              </div>
+              </Appear>
             ))}
           </div>
         )}

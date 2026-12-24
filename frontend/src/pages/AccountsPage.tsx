@@ -35,6 +35,7 @@ import CreditCardCycles, { type Cycle } from "../CreditCardCycles";
 import { invalidateFinanceDataSubset } from "../appQueries";
 import { COMMON_CURRENCIES } from "../currencies";
 import { daysBetweenDateValues, taipeiDateInputValue } from "../date";
+import { Appear, fadeInContent } from "../motion";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Account } from "../types";
 import {
@@ -484,10 +485,10 @@ export default function AccountsPage() {
       />
 
       {message && (
-        <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <Appear motion="grow" className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {message}
           <button aria-label="關閉訊息" className="grid size-8 place-items-center rounded-full" onClick={() => setMessage("")}>×</button>
-        </div>
+        </Appear>
       )}
 
       {accounts.isError && (
@@ -557,14 +558,14 @@ export default function AccountsPage() {
           </summary>
           <ul className="divide-y divide-slate-100 border-t border-slate-100 px-4">
             {archivedAccounts.map((account) => (
-              <li key={account.id} className="flex items-center justify-between gap-3 py-3">
+              <Appear as="li" motion="row" key={account.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium text-slate-700">{account.name}</p>
                   <p className="mt-1 text-xs tabular-nums text-slate-500">{account.owner_label} · {account.currency} {account.balance.toLocaleString()}</p>
                   {!!account.linked_email_rules?.length && <p className="mt-1 text-amber-700"><PauseCircle size={15} aria-label="信用卡同步已暫停" /></p>}
                 </div>
                 <Button variant="ghost" icon={<ArchiveRestore size={19} />} label={restoreAccount.isPending && restoreAccount.variables === account.id ? "恢復中…" : `恢復${account.name}`} className="text-emerald-700 hover:bg-emerald-50" disabled={restoreAccount.isPending} onClick={() => restoreAccount.mutate(account.id)} />
-              </li>
+              </Appear>
             ))}
           </ul>
           {restoreAccount.isError && <p role="alert" className="px-4 pb-3 text-sm text-red-600">恢復失敗：{restoreAccount.error.message}</p>}
@@ -960,7 +961,8 @@ function AccountGroup({
           const snapshotIsStale = staleDays !== null && staleDays >= 7;
           const showCycleDetails = () => {
             const target = document.getElementById(cycle ? `card-cycle-${account.id}` : "card-cycles");
-            if (target instanceof HTMLDetailsElement) target.open = true;
+            // Unfolds in one go (only the text fades in): the scroll below needs the final height.
+            if (target instanceof HTMLDetailsElement && !target.open) { target.open = true; fadeInContent(target); }
             target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
           };
           return (

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   isValidElement,
@@ -20,6 +21,7 @@ import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
 import { useDarkMode } from "./chartTheme";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "./date";
+import { Appear, Swap } from "./motion";
 
 export const cn = (...values: (string | false | null | undefined)[]) =>
   twMerge(values.filter(Boolean).join(" "));
@@ -235,26 +237,25 @@ function trapFocus(event: KeyboardEvent, panel: HTMLElement | null) {
   }
 }
 
-function PickerPopover({
-  open,
-  anchorRef,
-  title,
-  estimatedHeight,
-  onClose,
-  children,
-}: {
+type PickerPopoverProps = {
   open: boolean;
   anchorRef: React.RefObject<HTMLButtonElement | null>;
   title: string;
   estimatedHeight: number;
   onClose: () => void;
   children: ReactNode;
-}) {
+};
+
+/** Mounted only while open, so opening and closing each have their transition. */
+function PickerPopover({ open, ...props }: PickerPopoverProps) {
+  return open ? createPortal(<PickerPanel {...props} />, document.body) : null;
+}
+
+function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: Omit<PickerPopoverProps, "open">) {
   const [position, setPosition] = useState({ left: 12, top: 12, width: 320, compact: false });
   const panelRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
+  useLayoutEffect(() => {
     const place = () => {
       const rect = anchorRef.current?.getBoundingClientRect();
       const compact = window.innerWidth < 640;
@@ -277,10 +278,9 @@ function PickerPopover({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [anchorRef, estimatedHeight, open]);
+  }, [anchorRef, estimatedHeight]);
 
   useEffect(() => {
-    if (!open) return;
     const closeWithEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -290,14 +290,16 @@ function PickerPopover({
       }
       if (event.key === "Tab") trapFocus(event, panelRef.current);
     };
-    panelRef.current?.focus();
     document.addEventListener("keydown", closeWithEscape, true);
     return () => document.removeEventListener("keydown", closeWithEscape, true);
-  }, [anchorRef, onClose, open]);
+  }, [anchorRef, onClose]);
 
-  if (!open || typeof document === "undefined") return null;
-  return createPortal(
-    <div
+  // Only on opening: onClose is a new function on every update, which took the cursor out of the year field after one digit.
+  useEffect(() => panelRef.current?.focus(), []);
+
+  return (
+    <Appear
+      motion="sheet"
       className="fixed inset-0 z-[120] bg-slate-950/15 sm:bg-transparent"
       onMouseDown={onClose}
     >
@@ -306,10 +308,10 @@ function PickerPopover({
         data-picker-popover="true"
         tabIndex={-1}
         className={cn(
-          "fixed border border-slate-200 bg-white p-4 text-slate-800 shadow-2xl",
+          "fixed border border-slate-200 bg-white p-4 text-slate-800 shadow-2xl outline-none",
           position.compact
-            ? "inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom,0px))] rounded-3xl"
-            : "rounded-2xl",
+            ? "motion-sheet inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom,0px))] rounded-3xl"
+            : "motion-drop rounded-2xl",
         )}
         style={position.compact ? undefined : { left: position.left, top: position.top, width: position.width }}
         role="dialog"
@@ -330,8 +332,7 @@ function PickerPopover({
         </div>
         {children}
       </section>
-    </div>,
-    document.body,
+    </Appear>
   );
 }
 
@@ -358,6 +359,7 @@ export function DateInput({
   const parsed = fallback.split("-").map(Number);
   const [viewYear, setViewYear] = useState(parsed[0]);
   const [viewMonth, setViewMonth] = useState(parsed[1]);
+  const [turn, setTurn] = useState<"left" | "right">("right");
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [year, month, day] = rawValue.split("-");
@@ -381,6 +383,7 @@ export function DateInput({
     setOpen(false);
   };
   const changeMonth = (offset: number) => {
+    setTurn(offset < 0 ? "left" : "right");
     const next = new Date(viewYear, viewMonth - 1 + offset, 1);
     setViewYear(next.getFullYear());
     setViewMonth(next.getMonth() + 1);
@@ -420,7 +423,7 @@ export function DateInput({
           </button>
           <div className="flex min-w-0 items-center gap-1">
             <input aria-label="跳至年份" type="number" min={1} max={9999} value={viewYear} className="h-9 w-20 rounded-lg border border-slate-200 px-2 text-sm" onChange={(event) => { const next = Number(event.target.value); if (next >= 1 && next <= 9999) setViewYear(next); }} />
-            <Select aria-label="跳至月份" value={viewMonth} className="h-9 w-20 rounded-lg px-2 text-sm" onChange={(event) => setViewMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}月</option>)}</Select>
+            <Select aria-label="跳至月份" value={viewMonth} className="h-9 w-24 rounded-lg px-2 text-sm" onChange={(event) => setViewMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}月</option>)}</Select>
           </div>
           <button type="button" className={pickerIconButton} aria-label="下一個月" onClick={() => changeMonth(1)}>
             <ChevronRight size={19} />
@@ -429,7 +432,7 @@ export function DateInput({
         <div className="mt-3 grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-400">
           {['一', '二', '三', '四', '五', '六', '日'].map((label) => <span key={label} className="py-1">{label}</span>)}
         </div>
-        <div className="mt-1 grid grid-cols-7 gap-1">
+        <Swap id={`${viewYear}-${viewMonth}`} from={turn} resize className="mt-1 grid grid-cols-7 gap-1">
           {Array.from({ length: leadingDays }, (_, index) => <span key={`empty-${index}`} />)}
           {Array.from({ length: daysInMonth }, (_, index) => {
             const currentDay = index + 1;
@@ -455,7 +458,7 @@ export function DateInput({
               </button>
             );
           })}
-        </div>
+        </Swap>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
           {!required ? (
             <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
@@ -486,6 +489,7 @@ export function MonthInput({
   const [year, month] = rawValue.split("-");
   const currentMonth = taipeiMonthInputValue();
   const [viewYear, setViewYear] = useState(Number(year || currentMonth.slice(0, 4)));
+  const [turn, setTurn] = useState<"left" | "right">("right");
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
   const displayValue = year && month ? `${year}年${Number(month)}月` : "選擇月份";
@@ -498,6 +502,10 @@ export function MonthInput({
     if (value === undefined) setUncontrolledValue(nextValue);
     notifyPickerChange(onChange, nextValue);
     setOpen(false);
+  };
+  const changeYear = (offset: number) => {
+    setTurn(offset < 0 ? "left" : "right");
+    setViewYear((current) => current + offset);
   };
 
   return (
@@ -529,15 +537,15 @@ export function MonthInput({
         onClose={() => setOpen(false)}
       >
         <div className="flex items-center justify-between gap-2">
-          <button type="button" className={pickerIconButton} aria-label="上一年" onClick={() => setViewYear((current) => current - 1)}>
+          <button type="button" className={pickerIconButton} aria-label="上一年" onClick={() => changeYear(-1)}>
             <ChevronLeft size={19} />
           </button>
           <label className="flex items-center gap-1 font-semibold"><input type="number" min="1" max="9999" aria-label="跳至年份" className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 tabular-nums" value={viewYear} onChange={(event) => { const year = Number(event.target.value); if (year >= 1 && year <= 9999) setViewYear(year); }} />年</label>
-          <button type="button" className={pickerIconButton} aria-label="下一年" onClick={() => setViewYear((current) => current + 1)}>
+          <button type="button" className={pickerIconButton} aria-label="下一年" onClick={() => changeYear(1)}>
             <ChevronRight size={19} />
           </button>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
+        <Swap id={viewYear} from={turn} className="mt-4 grid grid-cols-3 gap-2">
           {Array.from({ length: 12 }, (_, index) => {
             const current = index + 1;
             const monthValue = `${viewYear}-${String(current).padStart(2, "0")}`;
@@ -562,7 +570,7 @@ export function MonthInput({
               </button>
             );
           })}
-        </div>
+        </Swap>
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
           {!required ? (
             <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
@@ -661,7 +669,8 @@ export function Select({
         <ChevronDown size={17} aria-hidden="true" className={cn("shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div
+        <Appear
+          motion="drop"
           role="listbox"
           aria-label={typeof props["aria-label"] === "string" ? props["aria-label"] : "選項"}
           className="absolute inset-x-0 top-full z-40 mt-2 max-h-64 overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
@@ -694,7 +703,7 @@ export function Select({
               </button>
             );
           })}
-        </div>
+        </Appear>
       )}
       <select
         ref={selectRef}
@@ -807,15 +816,7 @@ export function FormContext({
   );
 }
 
-export function Dialog({
-  open,
-  title,
-  description,
-  children,
-  onClose,
-  size = "md",
-  hideTitle = false,
-}: {
+type DialogProps = {
   open: boolean;
   title: string;
   description?: string;
@@ -824,7 +825,17 @@ export function Dialog({
   size?: "md" | "lg" | "xl";
   /** Keep the title for screen readers only (the content speaks for itself). */
   hideTitle?: boolean;
-}) {
+};
+
+/**
+ * Lives directly in <body>: a page that is still sliding in would otherwise carry the dialog along
+ * and keep it below the top bar. Mounted only while open, so both ends have their transition.
+ */
+export function Dialog({ open, ...props }: DialogProps) {
+  return open ? createPortal(<DialogPanel {...props} />, document.body) : null;
+}
+
+function DialogPanel({ title, description, children, onClose, size = "md", hideTitle = false }: Omit<DialogProps, "open">) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -835,7 +846,6 @@ export function Dialog({
   }, [onClose]);
 
   useEffect(() => {
-    if (!open) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -873,12 +883,11 @@ export function Dialog({
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-  }, [open]);
+  }, []);
 
-  if (!open) return null;
   const widths = { md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-5xl" };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:p-4">
+    <Appear motion="sheet" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:p-4">
       <div
         ref={dialogRef}
         role="dialog"
@@ -886,7 +895,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={cn("flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-white shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
+        className={cn("motion-sheet flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-white shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
       >
         <div className="z-10 flex shrink-0 items-start justify-between border-b border-slate-100 bg-white/95 px-4 py-4 backdrop-blur sm:px-6 sm:py-5">
           <div>
@@ -903,7 +912,7 @@ export function Dialog({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-0 sm:p-6">{children}</div>
       </div>
-    </div>
+    </Appear>
   );
 }
 

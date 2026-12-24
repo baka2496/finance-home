@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "./chartTheme";
+import { Swap } from "./motion";
 import {
   TREND_RANGES,
   compactAmount,
@@ -70,7 +71,7 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
       </div>
 
       {summary && (
-        <div className="-ml-1 mt-2 h-40" role="img" aria-label={`淨資產走勢，近 ${label}從 ${money(summary.first.net_worth)} 到 ${money(summary.last.net_worth)}`}>
+        <Swap id={range} className="-ml-1 mt-2 h-40" role="img" aria-label={`淨資產走勢，近 ${label}從 ${money(summary.first.net_worth)} 到 ${money(summary.last.net_worth)}`}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={points} margin={{ top: 16, right: 4, bottom: 0, left: 16 }} accessibilityLayer={false}>
               <defs>
@@ -96,7 +97,7 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
               <Area type="linear" dataKey="net_worth" stroke={theme.ink} strokeWidth={1.8} fill="url(#heroTrendFill)" isAnimationActive={false} activeDot={{ r: 4 }} />
             </AreaChart>
           </ResponsiveContainer>
-        </div>
+        </Swap>
       )}
     </div>
   );

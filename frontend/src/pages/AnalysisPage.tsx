@@ -35,6 +35,7 @@ import {
 import { api } from "../api";
 import { invalidateFinanceData } from "../appQueries";
 import { taipeiMonthInputValue } from "../date";
+import { Appear, Swap } from "../motion";
 import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
 import { Amount, Badge, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
@@ -346,6 +347,7 @@ export default function AnalysisPage() {
               </div>
             </div>
 
+            <Swap id={`${selectedMonth} ${spending.status}`}>
             {spending.isError && !spending.data ? (
               <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
                 <AlertTriangle size={22} className="mx-auto text-amber-700" aria-hidden="true" />
@@ -431,6 +433,7 @@ export default function AnalysisPage() {
                 description="選擇其他月份，或新增、匯入支出後查看餐飲、購物、交通等分類。"
               />
             )}
+            </Swap>
           </Card>
 
           <Card className="mt-6 p-5 sm:p-6">
@@ -453,7 +456,8 @@ export default function AnalysisPage() {
             ) : recurringExpenses.length ? (
               <div className="mt-5 grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,36rem),1fr))]">
                 {recurringExpenses.map((item) => (
-                  <div
+                  <Appear
+                    motion="row"
                     key={`${item.source}-${item.id || `${item.account_name}-${item.name}`}`}
                     className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 p-4 sm:p-5"
                   >
@@ -546,7 +550,7 @@ export default function AnalysisPage() {
                         ) : null}
                       </div>
                     </div>
-                  </div>
+                  </Appear>
                 ))}
               </div>
             ) : (
@@ -563,7 +567,7 @@ export default function AnalysisPage() {
             description="已確認項目恢復後會持續顯示；自動辨識項目恢復後會重新依交易判斷。"
           >
             {recurringDefinitions.data?.filter((item) => !item.active).map((item) => (
-              <div key={item.id} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="flex items-center gap-2">{item.name}<EyeOff size={14} className="text-slate-400" aria-label="已停用" /></span><Button variant="secondary" icon={<Undo2 size={19} />} label={`恢復固定花費 ${item.name}`} disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)} /></div>
+              <Appear motion="row" key={item.id} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="flex items-center gap-2">{item.name}<EyeOff size={14} className="text-slate-400" aria-label="已停用" /></span><Button variant="secondary" icon={<Undo2 size={19} />} label={`恢復固定花費 ${item.name}`} disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)} /></Appear>
             ))}
             {recurringDefinitions.isError && <p role="alert" className="flex items-center gap-2 text-red-700"><AlertTriangle size={18} aria-label="停用項目載入失敗" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => recurringDefinitions.refetch()} /></p>}
             {restoreIgnoredRecurring.isError && <p role="alert" className="text-sm text-red-700">{restoreIgnoredRecurring.error.message}</p>}
@@ -583,7 +587,7 @@ export default function AnalysisPage() {
             ) : ignoredRecurring.data?.length ? (
               <div className="space-y-3">
                 {ignoredRecurring.data.map((item) => (
-                  <div key={item.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Appear motion="row" key={item.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-800">{item.name}</p>
                       <p className="mt-1 text-xs text-slate-400">{item.account_name} · {item.owner_label}</p>
@@ -595,7 +599,7 @@ export default function AnalysisPage() {
                       disabled={restoreIgnoredRecurring.isPending}
                       onClick={() => restoreIgnoredRecurring.mutate(item.id)}
                     />
-                  </div>
+                  </Appear>
                 ))}
               </div>
             ) : recurringDefinitions.data?.some((item) => !item.active) ? null : (

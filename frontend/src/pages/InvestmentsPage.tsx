@@ -27,6 +27,7 @@ import { api } from "../api";
 import { invalidateFinanceData } from "../appQueries";
 import { COMMON_CURRENCIES } from "../currencies";
 import { taipeiDateInputValue } from "../date";
+import { Appear, Swap } from "../motion";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Account, Position } from "../types";
 import {
@@ -599,10 +600,10 @@ export default function InvestmentsPage() {
       />
 
       {refreshMessage && (
-        <div className="mb-5 flex items-start justify-between rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">
+        <Appear motion="grow" className="mb-5 flex items-start justify-between rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">
           <span>{refreshMessage}</span>
           <button aria-label="關閉訊息" className="grid size-8 shrink-0 place-items-center rounded-full" onClick={() => setRefreshMessage("")}>×</button>
-        </div>
+        </Appear>
       )}
 
       {positions.isError && positions.data && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-800"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">持倉更新失敗，目前保留上次資料。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => positions.refetch()} /></p>}
@@ -697,6 +698,7 @@ export default function InvestmentsPage() {
               ))}
             </div>
           </div>
+          <Swap id={positionFilter}>
           {!displayPositions.length ? (
             <EmptyState
               icon={<Bitcoin size={26} />}
@@ -907,6 +909,7 @@ export default function InvestmentsPage() {
             </table>
           </div>
           </>}
+          </Swap>
           </>
         )}
       </Card>
@@ -1017,6 +1020,7 @@ export default function InvestmentsPage() {
         title={tradeSide === "buy" ? "買入投資" : "賣出投資"}
         description="記錄標的、成交金額與帳戶。"
       >
+        <Swap id={tradeSide} resize>
         <form className="space-y-4" onSubmit={submitTrade}>
           {investmentAccounts.length === 0 && (
             <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
@@ -1191,6 +1195,7 @@ export default function InvestmentsPage() {
 
           <FormActions onCancel={closeTradeDialog} label={submitButtonText} pending={createTrade.isPending} disabled={submitDisabled} />
         </form>
+        </Swap>
       </Dialog>
     </>
   );

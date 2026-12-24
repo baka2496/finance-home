@@ -44,6 +44,7 @@ import PasskeySettings, { usePasskeys } from "../PasskeySettings";
 import { invalidateFinanceData } from "../appQueries";
 import { automationTimestamp, describeAutomationStatus, type AutomationStatus } from "../automationStatus";
 import { taipeiDateInputValue } from "../date";
+import { Appear, useFold, withScreenFade } from "../motion";
 import { type AppTheme, getStoredTheme, saveTheme } from "../theme";
 import type { Account, Category } from "../types";
 import {
@@ -89,6 +90,7 @@ interface ExchangeSyncResult {
   errors: string[];
 }
 
+/** The row is the section's title, so the content must not say it (or show its icon) again. */
 function MobileSettingsSection({
   id,
   icon,
@@ -106,6 +108,8 @@ function MobileSettingsSection({
 }) {
   const location = useLocation();
   const [open, setOpen] = useState(() => location.hash === `#${id}`);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFold(contentRef, open);
   useEffect(() => {
     if (location.hash !== `#${id}`) return;
     setOpen(true);
@@ -114,21 +118,24 @@ function MobileSettingsSection({
   }, [location.hash, id]);
   return (
     <section id={`settings-${id}`} className={cn("settings-mobile-section", open && "is-open")}>
-      <button
-        type="button"
-        className="settings-mobile-section-summary"
-        aria-expanded={open}
-        aria-controls={`settings-${id}-content`}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="settings-mobile-section-icon">{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className="font-bold text-ink">{title}</span>
-        </span>
-        {status && <span className={cn("settings-mobile-section-status shrink-0", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{warning ? <AlertCircle size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}<span className="sr-only">{status}</span></span>}
-        <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
-      </button>
+      <h2>
+        <button
+          type="button"
+          className="settings-mobile-section-summary"
+          aria-expanded={open}
+          aria-controls={`settings-${id}-content`}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="settings-mobile-section-icon">{icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="font-bold text-ink">{title}</span>
+          </span>
+          {status && <span className={cn("settings-mobile-section-status shrink-0", warning ? "is-warning text-amber-700" : "text-emerald-700")}>{warning ? <AlertCircle size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}<span className="sr-only">{status}</span></span>}
+          <ChevronDown className="settings-mobile-section-chevron shrink-0 text-slate-400" size={18} />
+        </button>
+      </h2>
       <div
+        ref={contentRef}
         id={`settings-${id}-content`}
         className={cn("settings-mobile-section-content", open ? "block" : "hidden")}
       >
@@ -656,8 +663,11 @@ export default function SettingsPage() {
   }
 
   function changeTheme(nextTheme: AppTheme) {
-    setTheme(nextTheme);
-    saveTheme(nextTheme);
+    if (nextTheme === theme) return;
+    withScreenFade(() => {
+      setTheme(nextTheme);
+      saveTheme(nextTheme);
+    });
   }
 
   function submitEmailRule(event: FormEvent<HTMLFormElement>) {
@@ -781,10 +791,10 @@ export default function SettingsPage() {
 
       {failedQueries.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
       {message && (
-        <div role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
+        <Appear motion="grow" role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
           <span className="flex items-center gap-2">{messageTone === "success" ? <Check size={16} /> : <CircleAlert size={16} />} {message}</span>
           <button aria-label="關閉提示" onClick={() => setMessage("")}>×</button>
-        </div>
+        </Appear>
       )}
 
       <p className="sr-only">常用設定</p>
@@ -796,11 +806,7 @@ export default function SettingsPage() {
         status={theme === "dark" ? "深色" : "淺色"}
       >
       <Card className="settings-detail-card mb-6 p-6">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="font-bold text-ink">外觀模式</h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-1.5" role="group" aria-label="外觀模式">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-50 p-1.5 sm:max-w-xs" role="group" aria-label="外觀模式">
             <button
               type="button"
               aria-pressed={theme === "light"}
@@ -830,7 +836,6 @@ export default function SettingsPage() {
               <Moon size={19} aria-hidden="true" />
             </button>
           </div>
-        </div>
       </Card>
       </MobileSettingsSection>
 
@@ -854,13 +859,8 @@ export default function SettingsPage() {
         >
         <Card className="settings-detail-card p-6">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-            <div className="flex items-start gap-4">
-              <div className="rounded-xl bg-accent-soft p-3 text-accent"><Database size={20} /></div>
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-ink">資料備份</h2>
-                  <Badge tone="green">最重要</Badge>
-                </div>
+                <Badge tone="green">最重要</Badge>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                   匯出帳戶、交易、投資與分類。還原時會先請你再次確認。
                 </p>
@@ -868,7 +868,6 @@ export default function SettingsPage() {
                   上次匯出：{lastBackupAt || "尚未在這台瀏覽器匯出"}
                 </p>
               </div>
-            </div>
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
               <Button icon={<Download size={20} className={backupPending ? "animate-pulse" : ""} />} label={backupPending ? "正在準備備份…" : "匯出備份"} onClick={downloadBackup} disabled={backupPending} />
               <Button
@@ -912,13 +911,7 @@ export default function SettingsPage() {
           status={latestFxDate || "尚未更新"}
         >
         <Card className="settings-detail-card p-6">
-          <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-accent-soft p-3 text-accent"><RefreshCw size={20} /></div>
-            <div className="flex-1">
-              <h2 className="font-bold text-ink">行情與匯率</h2>
-            </div>
-          </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-100 p-4">
               <p className="text-xs text-slate-400">美股行情</p>
               <div className="mt-2"><Badge tone="green">自動更新</Badge></div>
@@ -947,11 +940,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-          <div className="flex items-start gap-4">
-            <div className="rounded-2xl bg-amber-50 p-3 text-amber-700"><Bitcoin size={20} /></div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-ink">交易所自動同步</h2>
                 <Badge tone={binanceConnections.data?.some((item) => item.connected) ? "green" : "amber"}>
                   {binanceConnections.isError ? "無法確認連線狀態" : binanceConnections.isPending ? "載入中" : binanceConnections.data?.some((item) => item.connected) ? "已連接" : "尚未連接"}
                 </Badge>
@@ -966,7 +956,6 @@ export default function SettingsPage() {
                 連接時請使用唯讀金鑰，並關閉交易與提領權限。
               </p>
             </div>
-          </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {binanceConnections.data?.some((item) => item.connected) && (
               <Button
@@ -1075,7 +1064,8 @@ export default function SettingsPage() {
         )}
 
         {exchangeSettingsOpen && (
-          <form className="mt-5 space-y-4" onSubmit={submitBinance}>
+          <Appear motion="grow" className="mt-5">
+          <form className="space-y-4" onSubmit={submitBinance}>
             <div className="grid gap-3 lg:grid-cols-3">
               <FormStep number={1} title="同步到哪個帳戶？">
                 <Select name="account_id" required>
@@ -1109,6 +1099,7 @@ export default function SettingsPage() {
               系統會根據可讀取的成交紀錄估算平均成本；資料不足時會標示「成本待確認」。
             </p>
           </form>
+          </Appear>
         )}
       </Card>
       </MobileSettingsSection>
@@ -1122,11 +1113,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-          <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-accent-soft p-3 text-accent"><Mail size={20} /></div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-bold text-ink">信用卡郵件自動記帳</h2>
                 <Badge tone={gmail.data?.connected ? "green" : "amber"}>
                   {gmail.isError ? "無法確認連線狀態" : gmail.isPending ? "載入中" : gmail.data?.reconnect_required ? "授權已到期" : gmail.data?.connected ? "已連接" : "尚未連接 Gmail"}
                 </Badge>
@@ -1143,7 +1131,6 @@ export default function SettingsPage() {
                 唯讀取信；到期只在財務居記帳，不會向銀行發動付款。
               </p>
             </div>
-          </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             {gmail.data?.connected && !gmail.data.reconnect_required ? (
               <>
@@ -1240,7 +1227,7 @@ export default function SettingsPage() {
         </details>}
 
         {gmail.data?.connected && emailSettingsOpen && !editingEmailRule && !manualEmailSetupOpen && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-100 to-emerald-50 p-5">
+          <Appear motion="grow" className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-100 to-emerald-50 p-5">
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
                 <p className="font-bold text-slate-800">上傳郵件截圖，快速建立信用卡</p>
@@ -1396,15 +1383,12 @@ export default function SettingsPage() {
                 尚未找到信用卡通知，可以改用上方的郵件截圖建立。
               </p>
             )}
-          </div>
+          </Appear>
         )}
 
         {gmail.data?.connected && emailSettingsOpen && (editingEmailRule || manualEmailSetupOpen) && (
-          <form
-            key={editingEmailRule?.id || "new-email-rule"}
-            className="mt-5 space-y-4"
-            onSubmit={submitEmailRule}
-          >
+          <Appear motion="grow" key={editingEmailRule?.id || "new-email-rule"} className="mt-5">
+          <form className="space-y-4" onSubmit={submitEmailRule}>
             {editingEmailRule && (
               <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
                 <span>正在編輯「{editingEmailRule.name}」</span>
@@ -1477,6 +1461,7 @@ export default function SettingsPage() {
               <p className="text-sm text-amber-700">請先到帳戶頁建立一個「信用卡」負債帳戶。</p>
             )}
           </form>
+          </Appear>
         )}
 
         {emailRules.data?.some((rule) => rule.active) && (
@@ -1633,18 +1618,8 @@ export default function SettingsPage() {
       >
       <Card className="settings-detail-card mt-6 overflow-hidden">
         <div className="border-b border-slate-100 px-6 py-5">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><BookOpen size={18} /></div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-bold text-ink">自動分類</h2>
-                  <Badge>{rules.data?.filter((rule) => !rule.is_default).length || 0} 項我的自動分類</Badge>
-                </div>
-                <p className="mt-1 text-xs text-slate-400">輸入常見店名，下次出現時會自動分類；內建規則會在背景運作。</p>
-              </div>
-            </div>
-          </div>
+          <Badge>{rules.data?.filter((rule) => !rule.is_default).length || 0} 項我的自動分類</Badge>
+          <p className="mt-2 text-xs text-slate-400">輸入常見店名，下次出現時會自動分類；內建規則會在背景運作。</p>
           <form className="mt-5 space-y-4" onSubmit={submitRule}>
             <div className="grid gap-3 lg:grid-cols-3">
               <Field label="店家關鍵字">
@@ -1694,7 +1669,7 @@ export default function SettingsPage() {
               </div>
               <div className="divide-y divide-slate-100">
                 {group.items.map((rule) => (
-                  <div key={rule.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
+                  <Appear motion="row" key={rule.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
                     <code className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{rule.keyword}</code>
                     <span className="text-sm text-slate-400">→</span>
                     <span className="text-sm font-medium text-slate-700">{rule.category_name}</span>
@@ -1708,7 +1683,7 @@ export default function SettingsPage() {
                         <Trash2 size={15} />
                       </button>
                     </div>
-                  </div>
+                  </Appear>
                 ))}
               </div>
             </section>

@@ -5,10 +5,12 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ApiError } from "./api";
 import { APP_QUERY_GC_TIME, APP_QUERY_STALE_TIME } from "./appQueries";
+import { installMotion } from "./motion";
 import { applyTheme, getStoredTheme } from "./theme";
 import "./index.css";
 
 applyTheme(getStoredTheme());
+installMotion();
 
 const queryClient = new QueryClient({
   defaultOptions: {

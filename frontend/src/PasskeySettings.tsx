@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Laptop, ScanFace, Smartphone, Trash2, X } from "lucide-react";
 import { api } from "./api";
+import { Appear } from "./motion";
 import { deviceCanRegister, deviceName, forgetPasskeyHere, type PasskeyDevice, passkeyHere, type PasskeyList, registerPasskey, rememberPasskeyHere, wasCancelled } from "./passkey";
 import { Button, Card } from "./ui";
 
@@ -57,7 +58,8 @@ export function PasskeyPrompt() {
   if (!wanted || !passkeys?.canRegister) return null;
   const done = said?.tone === "success";
   return (
-    <Card className="mb-5 flex items-center gap-2 p-4">
+    <Appear motion="grow" className="mb-5">
+    <Card className="flex items-center gap-2 p-4">
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">{done ? <span role="status">{said.text}</span> : "用 Face ID 登入"}</p>
         {said?.tone === "error" && <p role="alert" className="mt-0.5 text-sm text-red-600">{said.text}</p>}
@@ -69,6 +71,7 @@ export function PasskeyPrompt() {
         </>
       )}
     </Card>
+    </Appear>
   );
 }
 
@@ -94,7 +97,7 @@ export default function PasskeySettings({ items, canRegister, notify }: {
     <Card className="settings-detail-card mb-6 p-6">
       <ul className="-my-3 divide-y divide-slate-100">
         {items.map((item) => (
-          <li key={item.id} className="flex items-center gap-3 py-3">
+          <Appear as="li" motion="row" key={item.id} className="flex items-center gap-3 py-3">
             <span className="rounded-xl bg-accent-soft p-2.5 text-accent">
               {/Mac|Windows/.test(item.name) ? <Laptop size={20} aria-hidden="true" /> : <Smartphone size={20} aria-hidden="true" />}
             </span>
@@ -113,7 +116,7 @@ export default function PasskeySettings({ items, canRegister, notify }: {
                 if (window.confirm(`移除「${item.name}」的 Face ID 登入嗎？之後要用密碼登入。`)) remove.mutate(item.id);
               }}
             />
-          </li>
+          </Appear>
         ))}
         {canRegister && !items.some((item) => item.id === here) && (
           <li className="flex items-center justify-between gap-3 py-3">

@@ -6,6 +6,7 @@ import { accountsFor, readOfflineReference } from "./offlineReference";
 import { useOwnerFilter } from "./ownerFilter";
 import PendingUploads from "./PendingUploads";
 import QuickTransactionForm, { clearQuickDraft, rememberTransactionAccount } from "./QuickTransactionForm";
+import { Swap } from "./motion";
 import { transactionFromForm } from "./transactionForm";
 import { AppLogo, Button, Card, money } from "./ui";
 
@@ -65,8 +66,10 @@ export default function OfflineScreen({ checking }: { checking: boolean }) {
                 className={`h-12 w-full rounded-xl ${tone} ${kind === value ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 dark:opacity-60"}`} onClick={() => setKind(value)} />
             ))}
           </div>
+          <Swap id={kind} resize>
           <QuickTransactionForm key={`${owner}-${kind}-${round}`} kind={kind} accounts={accounts} categories={reference.categories} owner={owner}
             pending={pending} error={error} onSubmit={submit} onCancel={() => undefined} />
+          </Swap>
         </Card>
         <PendingUploads />
       </main>

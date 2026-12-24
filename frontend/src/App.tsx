@@ -38,6 +38,7 @@ import { invalidateFinanceData, prefetchPrimaryData, prefetchSecondaryData, prel
 import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
 import { pendingTransactions, usePendingTransactions, usePendingUpload } from "./offlineQueue";
 import { clearOfflineReference, readOfflineReference, saveOfflineReference } from "./offlineReference";
+import { Appear } from "./motion";
 import OfflineScreen from "./OfflineScreen";
 import {
   askPasskeyQuestion,
@@ -139,7 +140,7 @@ function CurrentPageIcon() {
   const item = [...primaryNavigation, ...secondaryNavigation].find(({ to }) => to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
   if (!item) return null;
   const Icon = item.icon;
-  return <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent max-[359px]:hidden" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
+  return <span key={item.to} className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent max-[359px]:hidden" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
 }
 
 function useShowGlobalOwnerFilter() {
@@ -231,7 +232,11 @@ function Sidebar({
   return (
     <>
       {mobileOpen && (
-        <button
+        <Appear
+          as="button"
+          motion="fade"
+          type="button"
+          data-no-press
           aria-label="關閉選單"
           className="fixed inset-0 z-30 bg-slate-950/30 backdrop-blur-sm lg:hidden"
           onClick={onMobileClose}
@@ -278,7 +283,7 @@ function Sidebar({
               }
             >
               <Icon size={19} className="shrink-0" />
-              {!compact && <span>{label}</span>}
+              {!compact && <span className="whitespace-nowrap">{label}</span>}
             </NavLink>
           ))}
           <div className="my-3 border-t border-slate-200/70" />
@@ -298,7 +303,7 @@ function Sidebar({
               }
             >
               <Icon size={18} className="shrink-0" />
-              {!compact && <span>{label}</span>}
+              {!compact && <span className="whitespace-nowrap">{label}</span>}
             </NavLink>
           ))}
         </nav>
@@ -663,6 +668,24 @@ function GlobalQueryProgress() {
   );
 }
 
+/** Each page comes in with a short rise and fade. Keyed by path only: filters in the address do not replay it. */
+function Pages() {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="motion-page">
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/investments" element={<InvestmentsPage />} />
+        <Route path="/analysis" element={<AnalysisPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  );
+}
+
 function FinanceApp({ session }: { session: AuthStatus }) {
   const [compact, setCompact] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -755,15 +778,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
               </div>
             }
           >
-            <Routes>
-              <Route path="/" element={<DashboardPage />} />
-              <Route path="/accounts" element={<AccountsPage />} />
-              <Route path="/transactions" element={<TransactionsPage />} />
-              <Route path="/investments" element={<InvestmentsPage />} />
-              <Route path="/analysis" element={<AnalysisPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Pages />
           </Suspense>
           </PageActionSlotsContext.Provider>
         </main>
