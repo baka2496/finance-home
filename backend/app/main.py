@@ -92,6 +92,7 @@ from .schemas import (
     TransferCreate,
 )
 from .services import (
+    BOOKKEEPING_BALANCE_SOURCES,
     apply_pending_csv_balance,
     account_summary,
     binance_connection_statuses,
@@ -133,9 +134,11 @@ from .services import (
     DEFAULT_RULES,
 )
 from .email_sync import (
+    BANK_REPORTED_PAYMENT_EXISTS,
     _bill_anchor_date,
     _refresh_current_gmail_card_balance,
     assign_unallocated_card_payments,
+    bank_reported_card_payment,
     card_payment_allocations,
     gmail_card_balance_value,
     analyze_card_email_screenshot_text,
@@ -820,14 +823,6 @@ def next_balance_amount(account: Account, current_amount: Decimal, transaction_a
     if account.nature == "liability":
         return current_amount - transaction_amount
     return current_amount + transaction_amount
-
-
-# Balances the app worked out itself from recorded entries. Every other source (typed in, bank
-# file, e-mail bill, exchange) states the real balance on that day.
-BOOKKEEPING_BALANCE_SOURCES = {
-    "transaction", "transaction_delete", "transfer", "credit_card_payment", "loan_payment",
-    "investment_trade", "gmail_autopay",
-}
 
 
 def entry_balance_date(db: Session, account: Account, transaction_date: date) -> date:
@@ -1634,6 +1629,8 @@ def create_loan_payment(payload: LoanPaymentCreate, db: DB):
     payment_date = payload.payment_date
     if is_credit_card_payment and payment_date > taipei_today():
         raise HTTPException(422, "尚未發生的信用卡繳款不能提前記帳")
+    if is_credit_card_payment and bank_reported_card_payment(db, loan_account.id, payment_date, principal):
+        raise HTTPException(409, BANK_REPORTED_PAYMENT_EXISTS)
     rate, estimated = latest_fx_rate(db, payment_account.currency, payment_date)
     description = (payload.description or ("信用卡繳款" if is_credit_card_payment else "貸款還款")).strip()
     created_ids: list[int] = []
@@ -1926,6 +1923,8 @@ def create_account_transfer(payload: AccountTransferCreate, db: DB):
         if card_payment:
             if transfer_date > taipei_today():
                 raise HTTPException(422, "尚未發生的信用卡繳款不能提前記帳")
+            if bank_reported_card_payment(db, to_account.id, transfer_date, to_amount):
+                raise HTTPException(409, BANK_REPORTED_PAYMENT_EXISTS)
             calculated = gmail_card_balance_value(db, rule) if rule else None
             card_due = calculated if calculated is not None else to_current
             has_formal_bill = bool(rule and db.scalar(select(CreditCardBill.id).where(

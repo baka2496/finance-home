@@ -386,6 +386,14 @@ def latest_fx_rate(db: Session, currency: str, on_date: date | None = None) -> t
     return ONE, True
 
 
+# Balances the app worked out itself from recorded entries. Every other source (typed in, bank
+# file, e-mail bill, exchange) states the real balance on that day.
+BOOKKEEPING_BALANCE_SOURCES = {
+    "transaction", "transaction_delete", "transfer", "credit_card_payment", "loan_payment",
+    "investment_trade", "gmail_autopay",
+}
+
+
 def create_balance_snapshot(
     db: Session,
     account: Account,

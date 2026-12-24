@@ -6,8 +6,9 @@ import json
 import os
 import re
 import secrets
+import unicodedata
 from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import parseaddr, parsedate_to_datetime
 from html import unescape
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 from .database import (
     Account,
     AppSetting,
+    BalanceSnapshot,
     CreditCardBill,
     CreditCardPayment,
     CreditCardPaymentAllocation,
@@ -32,6 +34,7 @@ from .database import (
     TransferLink,
 )
 from .services import (
+    BOOKKEEPING_BALANCE_SOURCES,
     classify_transaction,
     create_balance_snapshot,
     decimal_value,
@@ -814,6 +817,44 @@ def parse_card_email(
     return result
 
 
+def parse_card_payment_notice(
+    subject: str, text: str, received_at: datetime
+) -> list[dict[str, Any]]:
+    """Read what Cathay says was paid to the card; any other mail gives an empty list.
+
+    Two mails report the same money: the app's receipt seconds after paying, and a summary
+    a day or more later that covers every way of paying and adds up each day.
+    """
+    title = re.sub(r"\s+", "", unicodedata.normalize("NFKC", subject))
+    compact = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text))
+    if "繳費通知信" in title and "信用卡費" in title:
+        if re.search(r"繳費結果 ?繳費失敗", compact):
+            return []
+        receipt = re.search(
+            r"繳費結果 ?繳費成功 ?繳費日期 ?(\d{4})/(\d{1,2})/(\d{1,2}) .*?繳費金額 ?([\d,]+) ?元", compact
+        )
+        if not receipt:
+            raise ValueError("看不懂這封信用卡繳費通知，沒有記錄繳款")
+        year, month, day, amount = receipt.groups()
+        paid_on = date(int(year), int(month), int(day))
+        paid_at = received_at if received_at.date() == paid_on else datetime.combine(paid_on, time.max)
+        return [{"date": paid_on, "amount": Decimal(amount.replace(",", "")), "paid_at": paid_at, "is_day_total": False}]
+    if "信用卡繳款入帳彙整通知" in title:
+        totals: dict[date, Decimal] = {}
+        for year, month, day, amount in re.findall(
+            r"繳款日 ?(\d{2,3})/(\d{1,2})/(\d{1,2}) 繳款方式 .{1,40}? 幣別 ?新[臺台]幣 ?金額 ?([\d,]+)", compact
+        ):
+            paid_on = date(int(year) + 1911, int(month), int(day))
+            totals[paid_on] = totals.get(paid_on, ZERO) + Decimal(amount.replace(",", ""))
+        if not totals:
+            raise ValueError("看不懂這封信用卡入帳通知，沒有記錄繳款")
+        return [
+            {"date": paid_on, "amount": total, "paid_at": datetime.combine(paid_on, time.max), "is_day_total": True}
+            for paid_on, total in sorted(totals.items())
+        ]
+    return []
+
+
 def _is_deposit_statement(subject: str) -> bool:
     """Deposit passbooks from a card issuer are not credit-card statements."""
     compact = re.sub(r"\s+", "", subject)
@@ -1156,6 +1197,134 @@ def assign_unallocated_card_payments(
             if remaining <= ZERO:
                 break
     db.flush()
+
+
+CARD_RECEIPT_NOTE = "銀行繳費通知"
+CARD_DAY_TOTAL_NOTE = "銀行入帳彙整"
+SAME_PAYMENT_DAYS = 3
+BANK_REPORTED_PAYMENT_EXISTS = "這筆繳款已依銀行通知信自動記錄，不用再記一次"
+
+
+def _card_payments_with_entry(db: Session, card_account_id: int) -> list[tuple[CreditCardPayment, Transaction]]:
+    return [
+        (payment, entry)
+        for payment, entry in db.execute(
+            select(CreditCardPayment, Transaction)
+            .join(TransferLink, TransferLink.id == CreditCardPayment.transfer_link_id)
+            .join(Transaction, Transaction.id == TransferLink.to_transaction_id)
+            .where(CreditCardPayment.card_account_id == card_account_id)
+        ).all()
+    ]
+
+
+def _is_bank_reported(entry: Transaction) -> bool:
+    return (entry.note or "").startswith((CARD_RECEIPT_NOTE, CARD_DAY_TOTAL_NOTE))
+
+
+def bank_reported_card_payment(db: Session, card_account_id: int, paid_on: date, amount: Decimal) -> bool:
+    """Whether a payment typed in by hand is one the bank's mail already recorded."""
+    return any(
+        _is_bank_reported(entry)
+        and decimal_value(payment.amount) == decimal_value(amount)
+        and abs((payment.payment_date - paid_on).days) <= SAME_PAYMENT_DAYS
+        for payment, entry in _card_payments_with_entry(db, card_account_id)
+    )
+
+
+def record_bank_reported_card_payment(
+    db: Session, rule: EmailCardRule, notice: dict[str, Any], source_message_id: str
+) -> bool:
+    """Record a payment the bank reported. False means it is not this card's to record.
+
+    True also covers a payment that is already there. Payments up to the last one the user
+    typed in stay the user's: their amounts can differ from the bank's, and adding the bank's
+    next to them would count the same money twice.
+    """
+    card, source = rule.card_account, rule.payment_account
+    paid_on, amount = notice["date"], notice["amount"]
+    first_purchase = db.scalar(select(func.min(Transaction.transaction_date)).where(
+        Transaction.account_id == card.id, Transaction.source == "gmail"
+    ))
+    if amount <= ZERO or first_purchase is None or paid_on <= first_purchase:
+        return False  # it paid for spending from before the app knew this card
+    db.scalar(select(Account).where(Account.id == card.id).with_for_update())
+    recorded = _card_payments_with_entry(db, card.id)
+    others = [(payment, entry) for payment, entry in recorded if not _is_bank_reported(entry)]
+    if any(
+        decimal_value(payment.amount) == amount
+        and abs((payment.payment_date - paid_on).days) <= SAME_PAYMENT_DAYS
+        for payment, _ in others
+    ):
+        return True
+    if any(entry.source != "gmail_autopay" and payment.payment_date >= paid_on for payment, entry in others):
+        return False
+    same_day = [(payment, entry) for payment, entry in recorded if _is_bank_reported(entry) and payment.payment_date == paid_on]
+    if notice["is_day_total"]:
+        amount -= sum((decimal_value(payment.amount) for payment, _ in same_day), ZERO)
+        if amount <= ZERO:
+            return True
+    elif any(
+        entry.note.startswith(CARD_DAY_TOTAL_NOTE) or entry.note.endswith(source_message_id)
+        for _, entry in same_day
+    ):
+        return True
+
+    if source.archived or source.nature != "asset" or source.currency != card.currency or card.currency != "TWD":
+        raise ValueError("信用卡的付款帳戶無法使用，沒有記錄這筆繳款，請到設定檢查付款帳戶")
+    linked = select(TransferLink.from_transaction_id).union(select(TransferLink.to_transaction_id))
+    bank_debit = db.scalar(select(Transaction).where(
+        Transaction.account_id == source.id,
+        Transaction.amount == -amount,
+        Transaction.currency == source.currency,
+        Transaction.transaction_date >= paid_on - timedelta(days=SAME_PAYMENT_DAYS),
+        Transaction.transaction_date <= paid_on + timedelta(days=SAME_PAYMENT_DAYS),
+        Transaction.source.in_(["manual", "csv"]),
+        Transaction.transaction_kind.in_(["expense", "transfer"]),
+        Transaction.excluded.is_(False),
+        Transaction.id.not_in(linked),
+    ).order_by(Transaction.id))
+    note = f"{CARD_DAY_TOTAL_NOTE if notice['is_day_total'] else CARD_RECEIPT_NOTE} {source_message_id}"
+
+    def entry(account: Account, signed: Decimal, description: str) -> Transaction:
+        rate, estimated = latest_fx_rate(db, account.currency, paid_on)
+        return Transaction(
+            account_id=account.id, transaction_date=paid_on, description=description,
+            amount=signed, currency=account.currency, fx_rate=rate, base_amount=signed * rate,
+            fx_estimated=estimated, transaction_kind="transfer", source="gmail_autopay", note=note,
+            # The mail id keeps two equal payments on one day apart.
+            fingerprint=transaction_fingerprint(account.id, paid_on, signed, f"{description} {source_message_id}"),
+        )
+
+    paid_in = entry(card, amount, f"信用卡繳款 ← {source.name}")
+    paid_out = bank_debit or entry(source, -amount, f"信用卡繳款 → {card.name}")
+    paid_out.transaction_kind, paid_out.category_id = "transfer", None
+    db.add_all([paid_out, paid_in])
+    db.flush()
+    link = TransferLink(from_transaction_id=paid_out.id, to_transaction_id=paid_in.id, confirmed=True)
+    db.add(link)
+    db.flush()
+    db.add(CreditCardPayment(
+        card_account_id=card.id, payment_account_id=source.id, transfer_link_id=link.id,
+        payment_date=paid_on, amount=amount,
+    ))
+    db.flush()
+    assign_unallocated_card_payments(db, rule)
+
+    # A balance the user or a bank file stated after the payment already has it taken off.
+    paid_at_utc = notice["paid_at"].replace(tzinfo=TAIPEI).astimezone(timezone.utc).replace(tzinfo=None)
+    stated_after = db.scalar(select(BalanceSnapshot.id).where(
+        BalanceSnapshot.account_id == source.id,
+        BalanceSnapshot.source.not_in(BOOKKEEPING_BALANCE_SOURCES),
+        (BalanceSnapshot.snapshot_date > paid_on)
+        | ((BalanceSnapshot.snapshot_date == paid_on) & (BalanceSnapshot.created_at > paid_at_utc)),
+    ).limit(1))
+    if bank_debit is None and stated_after is None:
+        latest = get_latest_balance(db, source.id)
+        create_balance_snapshot(
+            db, source, (decimal_value(latest.amount) if latest else ZERO) - amount,
+            max(taipei_today(), latest.snapshot_date if latest else paid_on), source="gmail_autopay",
+        )
+    return True
 
 
 def repair_linked_card_payments(db: Session) -> int:
@@ -1569,16 +1738,29 @@ def sync_gmail(db: Session) -> dict[str, Any]:
         password = decrypt_credential(rule.statement_password) if rule.statement_password else None
         try:
             content = _message_content(token, message_id, payload, password)
-            if not _rule_matches(rule, sender, subject, content):
+            # These mails never name the card, so they count only while the bank has one card here.
+            payment_notices = (
+                parse_card_payment_notice(subject, content, message_datetime)
+                if len({item.card_account_id for item in rules if _rule_matches(item, sender, subject, None)}) == 1
+                else []
+            )
+            if not payment_notices and not _rule_matches(rule, sender, subject, content):
                 result["ignored"] += 1
                 continue
-            parsed = parse_card_email(
+            parsed = {"transactions": [], "bill": None} if payment_notices else parse_card_email(
                 content,
                 message_datetime.date(),
                 default_due_day=rule.payment_due_day,
             )
+            payments_before = len(_card_payments_with_entry(db, rule.card_account_id)) if payment_notices else 0
+            payments_known = [
+                record_bank_reported_card_payment(db, rule, notice, message_id) for notice in payment_notices
+            ]
+            payments_recorded = (
+                len(_card_payments_with_entry(db, rule.card_account_id)) - payments_before if payment_notices else 0
+            )
             recognized_transactions = len(parsed["transactions"])
-            has_finance_data = bool(recognized_transactions or parsed["bill"])
+            has_finance_data = bool(recognized_transactions or parsed["bill"] or any(payments_known))
             imported = sum(
                 1 for item in parsed["transactions"] if _create_card_transaction(db, rule, item, message_id)
             )
@@ -1607,6 +1789,7 @@ def sync_gmail(db: Session) -> dict[str, Any]:
             result["transactions_recognized"] += recognized_transactions
             result["transactions_imported"] += imported
             result["bills_found"] += int(bill_created)
+            result["payments_created"] += payments_recorded
             result["no_finance_data"] += int(not has_finance_data)
             if previous_status and has_finance_data:
                 result["retries_recovered"] += 1
@@ -1650,7 +1833,7 @@ def sync_gmail(db: Session) -> dict[str, Any]:
             adjusted_balances[rule.card_account.name] = float(rebuilt)
     db.commit()
     payment_result = process_due_card_bills(db)
-    result["payments_created"] = payment_result["paid"]
+    result["payments_created"] += payment_result["paid"]
     if payment_result["paid"]:
         for rule in rules:
             rebuilt = _refresh_current_gmail_card_balance(db, rule)
