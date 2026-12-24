@@ -30,4 +30,16 @@ describe("app icon", () => {
     expect(sources["ui.tsx"]).toContain("/finance-home-g-icon-dark-192.png");
     expect(sources["App.tsx"]).toContain("<AppLogo ");
   });
+
+  // 2026-12-24: the README showed the July cover drawing where the icon belongs.
+  it("shows the same g icon in the README, light and dark", () => {
+    const readme = read("../README.md");
+    const pictures = [...readme.matchAll(/frontend\/public\/([\w-]+\.\w+)/g)].map(([, file]) => file);
+    expect(pictures).toContain("finance-home-g-icon-512.png");
+    expect(pictures).toContain("finance-home-g-icon-dark-1024.png");
+    for (const file of pictures) {
+      expect(file).toMatch(/^finance-home-g-/);
+      expect(existsSync(join(root, "public", file)), `README → ${file}`).toBe(true);
+    }
+  });
 });

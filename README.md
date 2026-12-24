@@ -14,7 +14,10 @@
 <table>
   <tr>
     <td width="220" align="center">
-      <img src="frontend/public/finance-home-cover.png" width="180" alt="Finance Home 封面插畫" /><br/>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="frontend/public/finance-home-g-icon-dark-1024.png" />
+        <img src="frontend/public/finance-home-g-icon-512.png" width="180" alt="Finance Home 的 g 字 icon" />
+      </picture><br/>
       <sub>Finance Home 單人理財儀表板</sub>
     </td>
     <td>
