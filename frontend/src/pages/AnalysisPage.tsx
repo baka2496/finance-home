@@ -4,17 +4,14 @@ import {
   AlertTriangle,
   Check,
   RotateCcw,
-  CalendarDays,
   CheckCircle2,
   CircleHelp,
-  Gauge,
   EyeOff,
   Lightbulb,
   Pencil,
   PieChart as PieChartIcon,
   Plus,
   Repeat2,
-  ShieldCheck,
   ShoppingBag,
   Trash2,
   TrendingUp,
@@ -38,7 +35,7 @@ import { taipeiMonthInputValue } from "../date";
 import { Appear, Swap } from "../motion";
 import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
-import { Amount, Badge, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
+import { Amount, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormActions, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
 import { useChartTheme } from "../chartTheme";
 import { useCategoryColors } from "../categoryIcons";
 
@@ -287,39 +284,35 @@ export default function AnalysisPage() {
         </div>
       ) : (
         <>
-          <Card className="p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-slate-400"><Gauge size={20} aria-hidden="true" /><span className="sr-only">財務提醒</span></h2>
-              <Badge tone={validIndicatorCount === 3 ? "green" : "amber"}>{validIndicatorCount}/3<span className="sr-only"> 指標有資料</span></Badge>
-            </div>
-
-            <div className="mt-4 grid gap-2.5 md:grid-cols-3 md:gap-6">
+          <Card className="px-2 py-3.5 sm:p-5">
+            <h2 className="sr-only">財務提醒（{validIndicatorCount}/3 指標有資料）</h2>
+            <dl className="grid grid-cols-3 divide-x divide-slate-100">
               {compactIndicators.map((item) => {
                 const value = item.component?.value ?? null;
                 const isMissing = value === null;
                 const needsAttention = !isMissing && item.state.label === "需留意";
                 return (
-                  <div key={item.key} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 md:block md:p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.state.iconClass}`}>
-                        {isMissing ? <CircleHelp size={18} /> : needsAttention ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
-                      </div>
+                  <div key={item.key} className="min-w-0 px-2 text-center sm:px-5">
+                    <dt className="flex items-center justify-center gap-1 text-xs text-slate-500">
+                      {isMissing
+                        ? <CircleHelp size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
+                        : needsAttention
+                          ? <AlertTriangle size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+                          : <CheckCircle2 size={13} className="shrink-0 text-emerald-700" aria-hidden="true" />}
+                      <span className="truncate">{item.label}</span>
                       <span className="sr-only">{item.state.label}</span>
-                    </div>
-                    <div className="min-w-0 flex-1 md:mt-4">
-                      <p className="text-xs text-slate-500">{item.label}</p>
-                      <p className="font-display text-2xl font-semibold tracking-tight text-ink md:mt-1 md:text-3xl">{componentValue(item.key, value)}</p>
-                    </div>
-                    {(needsAttention || isMissing) && (
-                      <p className="sr-only">{item.state.message}</p>
-                    )}
+                    </dt>
+                    <dd className="mt-0.5 font-display text-[17px] font-semibold tracking-tight tabular-nums text-ink sm:text-2xl">
+                      {componentValue(item.key, value)}
+                      {(needsAttention || isMissing) && <span className="sr-only">{item.state.message}</span>}
+                    </dd>
                   </div>
                 );
               })}
-            </div>
+            </dl>
           </Card>
 
-          <Card className="mt-6 p-5 sm:p-6">
+          <Card className="mt-3 p-4 sm:mt-4 sm:p-6">
             <div className="flex items-center gap-3 sm:justify-between">
               <div className="flex shrink-0 items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><PieChartIcon size={18} /></div>
@@ -338,7 +331,7 @@ export default function AnalysisPage() {
                   />
                 </label>
                 {/* On phones the donut's centre already shows this total. */}
-                <div className="hidden rounded-xl bg-slate-50 px-4 py-2.5 sm:block sm:min-w-32 sm:text-right">
+                <div className="hidden sm:block sm:min-w-32 sm:text-right">
                   <p className="text-xs text-slate-500">當月總支出</p>
                   {spending.isPending
                     ? <Skeleton className="mt-1 h-6 w-24 sm:ml-auto" />
@@ -349,10 +342,10 @@ export default function AnalysisPage() {
 
             <Swap id={`${selectedMonth} ${spending.status}`}>
             {spending.isError && !spending.data ? (
-              <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
+              <div className="mt-3 text-center">
                 <AlertTriangle size={22} className="mx-auto text-amber-700" aria-hidden="true" />
                 <p className="sr-only">這個月份的消費資料載入失敗。目前不會顯示 TWD 0，以免誤以為沒有消費。</p>
-                <Button className="mx-auto mt-4" variant="secondary" icon={<RotateCcw size={19} />} label="重新載入" onClick={() => spending.refetch()} />
+                <Button className="mx-auto mt-2" variant="secondary" icon={<RotateCcw size={19} />} label="重新載入" onClick={() => spending.refetch()} />
               </div>
             ) : spending.isPending ? (
               <div className="mt-6 grid gap-7 lg:grid-cols-[320px_1fr] lg:items-center" aria-busy="true">
@@ -362,7 +355,7 @@ export default function AnalysisPage() {
             ) : categoryExpenses.length ? (
               <div className="mt-4 grid gap-3 lg:mt-6 lg:grid-cols-[320px_1fr] lg:items-center lg:gap-7">
                 <div className="mx-auto w-full max-w-[320px] [&_*]:outline-none">
-                  <div className="relative h-[224px]">
+                  <div className="relative h-[212px]">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart accessibilityLayer={false}>
                         <Pie
@@ -400,22 +393,21 @@ export default function AnalysisPage() {
                     </div>
                   </div>
                   {/* Room for the tap-to-see tooltip, kept small so the list follows the donut closely. */}
-                  <div ref={setSpendingTooltipHost} className="relative min-h-10" />
+                  <div ref={setSpendingTooltipHost} className="relative min-h-9" />
                 </div>
 
-                <div className="space-y-4">
-                  {categoryExpenses.map((item, index) => {
+                <div className="space-y-2.5">
+                  {categoryExpenses.map((item) => {
                     const percentage = totalExpense ? (item.value / totalExpense) * 100 : 0;
                     return (
                       <div key={item.name}>
-                        <div className="mb-2 flex items-center gap-3">
-                          <span className="w-5 text-xs font-semibold text-slate-400">{index + 1}</span>
+                        <div className="mb-1 flex items-center gap-2.5">
                           <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColorOf(item.name) }} />
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{item.name}</span>
                           <span className="text-sm font-bold text-slate-800">{money(item.value)}</span>
                           <span className="w-14 text-right text-xs font-semibold text-slate-400">{number(percentage, 1)}%</span>
                         </div>
-                        <div className="ml-8 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className="ml-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
                           <div
                             className="h-full rounded-full transition-[width]"
                             style={{ width: `${Math.min(100, percentage)}%`, backgroundColor: categoryColorOf(item.name) }}
@@ -436,7 +428,7 @@ export default function AnalysisPage() {
             </Swap>
           </Card>
 
-          <Card className="mt-6 p-5 sm:p-6">
+          <Card className="mt-3 p-4 sm:mt-4 sm:p-6">
             {/* One row: icon, monthly total, then the two buttons (2026-12-19: no loose button row). */}
             <div className="flex items-center gap-2.5">
               <div className="shrink-0 rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
@@ -450,105 +442,66 @@ export default function AnalysisPage() {
             </div>
 
             {spending.isError && !spending.data ? (
-              <div className="mt-5 rounded-2xl bg-slate-50 p-5 text-center text-sm text-slate-500">固定花費暫時無法載入，請先重新載入上方的消費資料。</div>
+              <p className="mt-3 text-sm text-slate-500">固定花費暫時無法載入，請先重新載入上方的消費資料。</p>
             ) : spending.isPending ? (
-              <div className="mt-5 h-36 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="mt-3 h-24 animate-pulse rounded-2xl bg-slate-100" />
             ) : recurringExpenses.length ? (
-              <div className="mt-5 grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,36rem),1fr))]">
+              <div className="mt-2 min-w-0 divide-y divide-slate-100 border-t border-slate-100">
                 {recurringExpenses.map((item) => (
                   <Appear
                     motion="row"
                     key={`${item.source}-${item.id || `${item.account_name}-${item.name}`}`}
-                    className="min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 p-4 sm:p-5"
+                    className="min-w-0 pb-0.5 pt-2.5"
                   >
-                    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start">
-                      <div className="flex min-w-0 items-start gap-3 sm:flex-1">
-                        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-ink">
-                          <CalendarDays size={18} />
+                    {/* Two short lines: name and amount, then the details and the buttons. */}
+                    <div className="flex min-w-0 items-baseline justify-between gap-3">
+                      <p className="min-w-0 truncate font-semibold text-slate-800" title={item.name}>{item.name}</p>
+                      <p className="flex shrink-0 items-center gap-1 font-bold tabular-nums text-slate-800">
+                        {item.status === "recorded" && <CheckCircle2 size={14} className="text-emerald-700" aria-label="本月已發生" />}
+                        {money(item.status === "recorded" ? item.current_month_amount : item.average_amount)}
+                      </p>
+                    </div>
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-xs text-slate-400">
+                        {item.category_name} · {item.account_name}
+                        {item.source === "custom"
+                          ? item.due_day ? ` · ${item.due_day} 日` : ""
+                          : ` · 近 6 個月 ${item.months_detected} 次`}
+                        {!item.confirmed && item.source !== "custom" && <span className="text-amber-700"> · 待確認</span>}
+                        <span className="sr-only">{item.status === "recorded" ? "" : "，本月未出現，顯示過去平均"}</span>
+                      </p>
+                      {item.source === "custom" && item.id ? (
+                        <div className="-mr-2 flex shrink-0">
+                          <Button variant="ghost" icon={<Pencil size={16} />} label={`編輯${item.name}`} className="size-10" onClick={() => openEditRecurring(item)} />
+                          <Button
+                            variant="ghost"
+                            icon={<Trash2 size={16} />}
+                            label={`停用${item.name}`}
+                            className="size-10 hover:bg-red-50 hover:text-red-600"
+                            onClick={() => {
+                              if (window.confirm(`停用「${item.name}」固定花費？不會刪除交易，之後可以恢復。`)) {
+                                deleteRecurring.mutate(item.id as number);
+                              }
+                            }}
+                          />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-                            <p
-                              className="w-full min-w-0 break-words font-semibold text-slate-800 [overflow-wrap:anywhere] sm:w-auto sm:flex-1 sm:truncate"
-                              title={item.name}
-                            >
-                              {item.name}
-                            </p>
-                            <span className="shrink-0 whitespace-nowrap"><Badge>{item.category_name}</Badge></span>
-                            <span className="shrink-0 whitespace-nowrap">
-                              <Badge tone={item.source === "custom" ? "blue" : "slate"}>
-                                {item.confirmed ? "已確認" : item.source === "custom" ? "自行新增" : "待確認"}
-                              </Badge>
-                            </span>
-                            <span className="shrink-0 whitespace-nowrap">
-                              <Badge tone={item.status === "recorded" ? "green" : "amber"}>
-                                {item.status === "recorded" ? "本月已發生" : "本月未出現"}
-                              </Badge>
-                            </span>
-                          </div>
-                          <p className="mt-1 break-words text-xs text-slate-400 [overflow-wrap:anywhere]">
-                            {item.account_name}
-                            {item.source === "custom"
-                              ? item.due_day
-                                ? ` · 每月 ${item.due_day} 日`
-                                : " · 未指定扣款日"
-                              : ` · 近六個月出現 ${item.months_detected} 個月`}
-                          </p>
+                      ) : item.source === "detected" && item.account_id ? (
+                        <div className="-mr-2 flex shrink-0">
+                          <Button variant="ghost" icon={<Pencil size={16} />} label={`確認／改名 ${item.name}`} className="size-10" onClick={() => openEditRecurring(item)} />
+                          <Button
+                            variant="ghost"
+                            icon={<Trash2 size={16} />}
+                            label={`移除自動辨識固定花費 ${item.name}`}
+                            className="size-10 hover:bg-red-50 hover:text-red-600"
+                            disabled={ignoreDetectedRecurring.isPending}
+                            onClick={() => {
+                              if (window.confirm(`不再把「${item.name}」辨識為固定花費嗎？原始交易不會被刪除。`)) {
+                                ignoreDetectedRecurring.mutate(item);
+                              }
+                            }}
+                          />
                         </div>
-                      </div>
-                      <div className="flex min-w-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:block sm:shrink-0 sm:border-0 sm:pt-0 sm:text-right">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div>
-                            <p className="whitespace-nowrap font-bold text-slate-800">
-                              {money(item.status === "recorded" ? item.current_month_amount : item.average_amount)}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-400">
-                              {item.status === "recorded" ? "當月金額" : "過去平均"}
-                            </p>
-                          </div>
-                        </div>
-                        {item.source === "custom" && item.id ? (
-                          <div className="flex justify-end gap-1 sm:mt-2">
-                            <button
-                              type="button"
-                              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                              aria-label={`編輯${item.name}`}
-                              onClick={() => openEditRecurring(item)}
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                              aria-label={`停用${item.name}`}
-                              onClick={() => {
-                                if (window.confirm(`停用「${item.name}」固定花費？不會刪除交易，之後可以恢復。`)) {
-                                  deleteRecurring.mutate(item.id as number);
-                                }
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        ) : item.source === "detected" && item.account_id ? (
-                          <div className="flex justify-end sm:mt-2">
-                            <Button variant="ghost" icon={<Pencil size={16} />} label={`確認／改名 ${item.name}`} className="size-9" onClick={() => openEditRecurring(item)} />
-                            <button
-                              type="button"
-                              className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                              aria-label={`移除自動辨識固定花費 ${item.name}`}
-                              disabled={ignoreDetectedRecurring.isPending}
-                              onClick={() => {
-                                if (window.confirm(`不再把「${item.name}」辨識為固定花費嗎？原始交易不會被刪除。`)) {
-                                  ignoreDetectedRecurring.mutate(item);
-                                }
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        ) : null}
-                      </div>
+                      ) : null}
                     </div>
                   </Appear>
                 ))}
@@ -567,7 +520,7 @@ export default function AnalysisPage() {
             description="已確認項目恢復後會持續顯示；自動辨識項目恢復後會重新依交易判斷。"
           >
             {recurringDefinitions.data?.filter((item) => !item.active).map((item) => (
-              <Appear motion="row" key={item.id} className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><span className="flex items-center gap-2">{item.name}<EyeOff size={14} className="text-slate-400" aria-label="已停用" /></span><Button variant="secondary" icon={<Undo2 size={19} />} label={`恢復固定花費 ${item.name}`} disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)} /></Appear>
+              <Appear motion="row" key={item.id} className="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 last:border-0"><span className="flex items-center gap-2">{item.name}<EyeOff size={14} className="text-slate-400" aria-label="已停用" /></span><Button variant="secondary" icon={<Undo2 size={19} />} label={`恢復固定花費 ${item.name}`} disabled={resumeRecurring.isPending} onClick={() => resumeRecurring.mutate(item.id)} /></Appear>
             ))}
             {recurringDefinitions.isError && <p role="alert" className="flex items-center gap-2 text-red-700"><AlertTriangle size={18} aria-label="停用項目載入失敗" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => recurringDefinitions.refetch()} /></p>}
             {restoreIgnoredRecurring.isError && <p role="alert" className="text-sm text-red-700">{restoreIgnoredRecurring.error.message}</p>}
@@ -585,9 +538,9 @@ export default function AnalysisPage() {
                 action={<Button icon={<RotateCcw size={19} />} label="重新載入" onClick={() => ignoredRecurring.refetch()} />}
               />
             ) : ignoredRecurring.data?.length ? (
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-100">
                 {ignoredRecurring.data.map((item) => (
-                  <Appear motion="row" key={item.id} className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Appear motion="row" key={item.id} className="flex items-center justify-between gap-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-800">{item.name}</p>
                       <p className="mt-1 text-xs text-slate-400">{item.account_name} · {item.owner_label}</p>
@@ -617,13 +570,13 @@ export default function AnalysisPage() {
             title={editingRecurringId ? "編輯固定花費" : recurringDraft.match_name ? "確認固定花費" : "新增固定花費"}
             description="設定每月通常會發生的支出；這裡不會直接建立交易或扣款。"
           >
-            <form className="space-y-5" onSubmit={submitRecurring}>
+            <form className="space-y-4" onSubmit={submitRecurring}>
               <Field label="名稱" hint={recurringDraft.match_name ? `原始商家：${recurringDraft.match_name}；改名後仍會比對原始交易。` : undefined}>
                 <Input list="recurring-name-presets" value={recurringDraft.name} onChange={(event) => setRecurringDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder="例如：房租、手機費" required />
                 <datalist id="recurring-name-presets">{recurringPresets.map((preset) => <option key={preset} value={preset} />)}</datalist>
               </Field>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-3">
                   <Field label="每月金額（TWD）">
                     <Input
                       type="number"
@@ -693,21 +646,18 @@ export default function AnalysisPage() {
               </FormOptions>
 
               {saveRecurring.isError && <p className="text-sm text-red-600">{(saveRecurring.error as Error).message}</p>}
-              <div className="mobile-safe-actions sticky bottom-0 -mx-4 flex justify-end gap-2 border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-                <Button type="submit" icon={<Check size={22} />} className="size-12" busy={saveRecurring.isPending} disabled={saveRecurring.isPending}
-                  label={saveRecurring.isPending ? "儲存中…" : editingRecurringId ? "儲存修改" : recurringDraft.match_name ? "確認並持續追蹤" : "建立固定花費"} />
-              </div>
+              <FormActions pending={saveRecurring.isPending} label={editingRecurringId ? "儲存修改" : recurringDraft.match_name ? "確認並持續追蹤" : "建立固定花費"} />
             </form>
           </Dialog>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1.25fr_.75fr]">
-            <Card className="p-6">
+          <div className={`mt-3 grid items-start gap-3 sm:mt-4 sm:gap-4 ${recommendations.length ? "xl:grid-cols-[1.25fr_.75fr]" : ""}`}>
+            <Card className="p-4 sm:p-6">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
                 <h2 className="sr-only">現金流趨勢</h2>
                 <ChartLegend className="ml-auto" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
               </div>
-              <div className="mt-5 h-[300px]">
+              <div className="mt-3 h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dashboard.data?.cashflow_trend || []} accessibilityLayer={false}>
                     <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeDasharray="4 4" />
@@ -721,26 +671,16 @@ export default function AnalysisPage() {
               </div>
             </Card>
 
-            <Card className="p-6">
-              <div className="flex items-center gap-3">
+            {/* No advice: no card. An empty one with a shield took 310 px and said nothing. */}
+            {recommendations.length > 0 && (
+              <Card className="flex items-start gap-3 p-4 sm:p-6">
                 <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600"><Lightbulb size={18} /></div>
                 <h2 className="sr-only">本月建議</h2>
-              </div>
-              {recommendations.length ? (
-                <div className="mt-5 space-y-3">
-                  {recommendations.map((item, index) => (
-                    <div key={index} className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
-                      <div className="flex items-start gap-3">
-                        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-emerald-700 shadow-sm">{index + 1}</span>
-                        <p className="text-sm leading-6 text-slate-600">{item}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState icon={<ShieldCheck size={24} />} title="目前狀況穩定" description="繼續定期更新帳戶與交易資料。" />
-              )}
-            </Card>
+                <ul className="min-w-0 flex-1 divide-y divide-slate-100">
+                  {recommendations.map((item, index) => <li key={index} className="py-2 text-sm leading-6 text-slate-600 first:pt-1.5 last:pb-0">{item}</li>)}
+                </ul>
+              </Card>
+            )}
           </div>
 
           <section className="sr-only">

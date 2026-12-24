@@ -60,12 +60,12 @@ export default function TransactionCategory({ transaction, categories, onSaved }
       {hasCreatedRule && <span className="sr-only">復原只還原此筆；店家規則可至設定移除。</span>}
     </div>}
     <Dialog open={editing} onClose={() => { if (!change.isPending) setEditing(false); }} title="變更分類" description="只調整這筆交易，其他歷史交易不受影響。">
-      <form className="space-y-5 pb-4 sm:pb-0" onSubmit={(event) => {
+      <form className="space-y-4 pb-4 sm:pb-0" onSubmit={(event) => {
         event.preventDefault();
         if (change.isPending) return;
         change.mutate({ categoryId: Number(selected) || null, previousCategoryId: savedCategoryId, rememberMerchant: remember });
       }}>
-        <div className="rounded-xl bg-slate-50 p-4">
+        <div>
           <p className="break-words text-sm font-semibold text-slate-800">{transaction.description}</p>
           <p className="mt-1 text-xs text-slate-500">{[transaction.transaction_date, transaction.account_name].filter(Boolean).join(" · ")}</p>
         </div>
@@ -80,7 +80,7 @@ export default function TransactionCategory({ transaction, categories, onSaved }
           <span>記住此帳戶的同店家<span className="sr-only">勾選後，這個帳戶未來的同店家交易也會套用此分類。</span></span>
         </label>
         {saveError}
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <div className="flex justify-end">
           <Button type="submit" icon={<Check size={22} />} label={change.isPending ? "儲存中…" : "儲存分類"} busy={change.isPending} className="size-12" disabled={change.isPending || (!remember && selected === String(savedCategoryId || "")) || (remember && !selected)} />
         </div>
       </form>

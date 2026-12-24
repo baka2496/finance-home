@@ -55,6 +55,7 @@ from .database import (
 ZERO = Decimal("0")
 ONE = Decimal("1")
 FX_RATE_STEP = Decimal("0.00000001")  # fx_rates.rate_to_twd keeps 8 decimals
+FxDays = list[tuple[date, dict[str, Decimal]]]
 OWNER_LABELS = {"me": "我", "partner": "小居"}
 
 DEFAULT_CATEGORIES = [
@@ -4487,68 +4488,113 @@ def refresh_market_prices(db: Session, force: bool = False) -> dict[str, Any]:
     return result
 
 
-def refresh_fx_rates(db: Session) -> dict[str, Any]:
-    url = "https://cpx.cbc.gov.tw/API/DataAPI/Get?FileName=BP01D01"
-    payload = httpx.get(url, timeout=30, follow_redirects=True).json()
-    rows = payload["data"]["dataSets"][-400:]
-    days: list[tuple[date, dict[str, Decimal]]] = []
+def _fx_day(usd_twd: str, per_usd: dict[str, str], usd_per: dict[str, str]) -> dict[str, Decimal]:
+    """One day's rates to TWD, rounded like the column, or every unchanged rate
+    would look changed and be written again."""
+    usd = Decimal(usd_twd)
+    rates = {
+        "USD": usd,
+        **{currency: usd / Decimal(value) for currency, value in per_usd.items()},
+        **{currency: usd * Decimal(value) for currency, value in usd_per.items()},
+    }
+    rates = {
+        currency: rate.quantize(FX_RATE_STEP, rounding=ROUND_HALF_UP)
+        for currency, rate in rates.items()
+    }
+    if min(rates.values()) <= 0:
+        raise ValueError("a rate must be above zero")
+    return rates
+
+
+def _read_fx_days(rows: list[Any], read: Any) -> FxDays:
+    days: FxDays = []
     for row in rows:
         try:
-            rate_date = datetime.strptime(row[0], "%Y%m%d").date()
-            usd_twd = Decimal(row[1])
-            values = {
-                "TWD": ONE,
-                "USD": usd_twd,
-                "JPY": usd_twd / Decimal(row[2]),
-                "GBP": usd_twd * Decimal(row[3]),
-                "HKD": usd_twd / Decimal(row[4]),
-                "KRW": usd_twd / Decimal(row[5]),
-                "CAD": usd_twd / Decimal(row[6]),
-                "SGD": usd_twd / Decimal(row[7]),
-                "CNY": usd_twd / Decimal(row[8]),
-                "AUD": usd_twd * Decimal(row[9]),
-                "IDR": usd_twd / Decimal(row[10]),
-                "THB": usd_twd / Decimal(row[11]),
-                "MYR": usd_twd / Decimal(row[12]),
-                "PHP": usd_twd / Decimal(row[13]),
-                "EUR": usd_twd * Decimal(row[14]),
-                "VND": usd_twd / Decimal(row[18]),
-            }
-            # Rounded like the column, or every unchanged rate would look changed
-            # and be written again.
-            days.append((rate_date, {
-                currency: rate.quantize(FX_RATE_STEP, rounding=ROUND_HALF_UP)
-                for currency, rate in values.items()
-            }))
-        except (InvalidOperation, IndexError, ValueError, ZeroDivisionError):
+            days.append(read(row))
+        except (InvalidOperation, LookupError, TypeError, ValueError, ZeroDivisionError):
             continue
+    if not days:
+        raise ValueError("沒有可用的匯率資料")
+    return days
+
+
+def _central_bank_fx_days() -> FxDays:
+    """The official rates. They can be weeks behind: on 2026-12-24 they ended at 11-30."""
+    response = httpx.get(
+        "https://cpx.cbc.gov.tw/API/DataAPI/Get?FileName=BP01D01", timeout=30, follow_redirects=True
+    )
+    response.raise_for_status()
+
+    def read(row: list[str]) -> tuple[date, dict[str, Decimal]]:
+        per_usd = {
+            "JPY": row[2], "HKD": row[4], "KRW": row[5], "CAD": row[6], "SGD": row[7], "CNY": row[8],
+            "IDR": row[10], "THB": row[11], "MYR": row[12], "PHP": row[13], "VND": row[18],
+        }
+        usd_per = {"GBP": row[3], "AUD": row[9], "EUR": row[14]}
+        return datetime.strptime(row[0], "%Y%m%d").date(), {"TWD": ONE, **_fx_day(row[1], per_usd, usd_per)}
+
+    return _read_fx_days(response.json()["data"]["dataSets"][-400:], read)
+
+
+def _futures_exchange_fx_days() -> FxDays:
+    """Published every working day. Its USD rate was the central bank's own on all
+    21 working days of November 2026; it has no KRW, CAD, SGD, IDR, THB, MYR, PHP or VND."""
+    response = httpx.get(
+        "https://openapi.taifex.com.tw/v1/DailyForeignExchangeRates", timeout=30, follow_redirects=True
+    )
+    response.raise_for_status()
+
+    def read(row: dict[str, str]) -> tuple[date, dict[str, Decimal]]:
+        per_usd = {"JPY": row["USD/JPY"], "HKD": row["USD/HKD"], "CNY": row["USD/RMB"]}
+        usd_per = {"GBP": row["GBP/USD"], "AUD": row["AUD/USD"], "EUR": row["EUR/USD"]}
+        return datetime.strptime(row["Date"], "%Y%m%d").date(), _fx_day(row["USD/NTD"], per_usd, usd_per)
+
+    return _read_fx_days(response.json(), read)
+
+
+def refresh_fx_rates(db: Session) -> dict[str, Any]:
+    """Central-bank rates, and the futures exchange's for the days the bank has not published yet."""
+    found: list[tuple[str, FxDays]] = []
+    errors: list[str] = []
+    for source, name, fetch in (
+        ("CBC", "央行", _central_bank_fx_days),
+        ("TAIFEX", "期交所", _futures_exchange_fx_days),
+    ):
+        try:
+            found.append((source, fetch()))
+        except (httpx.HTTPError, LookupError, TypeError, ValueError) as exc:
+            errors.append(f"{name}匯率暫時無法取得（{type(exc).__name__}）")
+    if not found:
+        raise ValueError("、".join(errors))
 
     # One query for all the days: one per rate was 6,400 trips to the cloud
     # database, which took over 5 minutes.
-    known: dict[tuple[str, date], FxRate] = {}
-    if days:
-        known = {
-            (item.currency, item.rate_date): item
-            for item in db.scalars(
-                select(FxRate).where(FxRate.rate_date >= min(day for day, _ in days))
-            )
-        }
+    first_day = min(day for _, days in found for day, _ in days)
+    known = {
+        (item.currency, item.rate_date): item
+        for item in db.scalars(select(FxRate).where(FxRate.rate_date >= first_day))
+    }
     saved = 0
-    for rate_date, values in days:
-        for currency, rate in values.items():
-            current = known.get((currency, rate_date))
-            if current and current.manual:
-                continue
-            if not current:
-                current = FxRate(currency=currency, rate_date=rate_date)
-                db.add(current)
-                known[currency, rate_date] = current
-            current.rate_to_twd = rate
-            current.source = "CBC"
-            current.manual = False
-            saved += 1
+    for source, days in found:
+        for rate_date, values in days:
+            for currency, rate in values.items():
+                current = known.get((currency, rate_date))
+                if current and (current.manual or (current.source == "CBC" and source != "CBC")):
+                    continue
+                if not current:
+                    current = FxRate(currency=currency, rate_date=rate_date)
+                    db.add(current)
+                    known[currency, rate_date] = current
+                current.rate_to_twd = rate
+                current.source = source
+                current.manual = False
+                saved += 1
     db.commit()
-    return {"saved": saved, "latest_date": rows[-1][0] if rows else None}
+    return {
+        "saved": saved,
+        "latest_date": max(day for _, days in found for day, _ in days).isoformat(),
+        "errors": errors,
+    }
 
 
 def seed_demo(db: Session) -> None:

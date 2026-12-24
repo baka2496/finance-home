@@ -205,8 +205,9 @@ describe("the chosen look stays consistent", () => {
   });
 
   it("investments use figure tiles and the spending chart uses the shared palette", () => {
-    expect(page("InvestmentsPage.tsx")).toContain('<FigureRow label="投資摘要" className="gap-2.5 sm:grid-cols-3 sm:gap-3">');
+    expect(page("InvestmentsPage.tsx")).toContain('<FigureRow label="投資摘要" className="figure-list sm:grid-cols-3">');
     // 2026-12-19: one-line tiles (icon beside the number) so three figures do not fill the phone screen.
+    // 2026-12-24: on a phone those three lines share one card (figure-list in index.css).
     expect(page("InvestmentsPage.tsx").match(/layout="row"/g)?.length).toBe(3);
     expect(page("AnalysisPage.tsx")).not.toContain("item.color");
   });

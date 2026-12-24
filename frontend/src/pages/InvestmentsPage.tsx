@@ -3,12 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   ArrowLeftRight,
-  Ellipsis,
   Bitcoin,
   Check,
   Coins,
   Layers,
-  Minus,
   RotateCcw,
   Zap,
   ChevronDown,
@@ -20,7 +18,6 @@ import {
   RefreshCw,
   Trash2,
   TrendingDown,
-  Wallet,
   TrendingUp,
 } from "lucide-react";
 import { api } from "../api";
@@ -31,16 +28,17 @@ import { Appear, Swap } from "../motion";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Account, Position } from "../types";
 import {
-  Badge,
   Button,
   Card,
   DateInput,
   Dialog,
   EmptyState,
+  Fact,
   Figure,
   FigureRow,
   Field,
   FormActions,
+  FormOptions,
   Input,
   MarkedIcon,
   PageHeader,
@@ -600,7 +598,7 @@ export default function InvestmentsPage() {
       />
 
       {refreshMessage && (
-        <Appear motion="grow" className="mb-5 flex items-start justify-between rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-700">
+        <Appear motion="grow" className="mb-3 flex items-start justify-between rounded-xl bg-slate-100 px-4 py-2.5 text-sm text-slate-700">
           <span>{refreshMessage}</span>
           <button aria-label="關閉訊息" className="grid size-8 shrink-0 place-items-center rounded-full" onClick={() => setRefreshMessage("")}>×</button>
         </Appear>
@@ -642,7 +640,7 @@ export default function InvestmentsPage() {
         </div>
       ) : (
         <>
-      <FigureRow label="投資摘要" className="gap-2.5 sm:grid-cols-3 sm:gap-3">
+      <FigureRow label="投資摘要" className="figure-list sm:grid-cols-3">
         <Figure
           layout="row"
           icon={<LineChart size={18} />}
@@ -679,9 +677,9 @@ export default function InvestmentsPage() {
           />
         ) : (
           <>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-5">
-            <p className="sr-only">持倉分類</p>
-            <div className="flex flex-wrap gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/80" role="tablist" aria-label="持倉類型">
+          {/* Only worth a row when there is something to separate. */}
+          {positionFilterOptions.every((option) => option.count > 0) && (
+            <div className="flex gap-1 border-b border-slate-100 px-3 py-1.5" role="tablist" aria-label="持倉類型">
               {positionFilterOptions.map((option) => (
                 <button
                   key={option.value}
@@ -689,7 +687,7 @@ export default function InvestmentsPage() {
                   role="tab"
                   aria-selected={positionFilter === option.value}
                   aria-label={`${option.label}（${option.count}）`}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${positionFilter === option.value ? "bg-accent text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-xs font-semibold transition sm:py-1.5 ${positionFilter === option.value ? "bg-accent text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
                   onClick={() => setPositionFilter(option.value)}
                 >
                   {option.value === "all" ? <Layers size={16} aria-hidden="true" /> : option.value === "spot" ? <LineChart size={16} aria-hidden="true" /> : <Zap size={16} aria-hidden="true" />}
@@ -697,7 +695,7 @@ export default function InvestmentsPage() {
                 </button>
               ))}
             </div>
-          </div>
+          )}
           <Swap id={positionFilter}>
           {!displayPositions.length ? (
             <EmptyState
@@ -708,86 +706,66 @@ export default function InvestmentsPage() {
           ) : <>
           <div className="divide-y divide-slate-100 md:hidden">
             {displayPositions.map((position) => (
-              <details key={position.id} className="group px-4 py-4">
-                <summary className="cursor-pointer list-none">
-                  <div className="flex items-start gap-3">
-                    <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${position.market === "CRYPTO" || position.instrument_type === "futures" ? "bg-amber-50 text-amber-600" : "bg-accent-soft text-accent"}`}>
-                      {position.market === "CRYPTO" || position.instrument_type === "futures" ? <Bitcoin size={19} /> : <LineChart size={19} />}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-800">{position.symbol.split(":")[0]}</p>
-                          <p className="mt-0.5 truncate text-xs text-slate-400">{position.name || position.market}</p>
-                          {position.instrument_type === "futures" && (
-                            <Badge tone={position.direction === "short" ? "red" : "green"}>
-                              <Zap size={12} aria-hidden="true" />{position.direction === "short" ? <TrendingDown size={13} aria-label="合約 · 做空" /> : <TrendingUp size={13} aria-label="合約 · 做多" />}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="font-bold text-slate-800">
-                            {position.instrument_type === "futures" ? <span className="sr-only">名目 </span> : null}{money(position.market_value_twd)}
-                          </p>
-                          <p className={`mt-0.5 text-xs font-semibold ${position.profit_twd >= 0 ? "text-emerald-700" : "text-red-600"}`}>
-                            {money(position.profit_twd)}
-                            {position.instrument_type !== "futures" ? ` · ${number(position.profit_pct || 0, 2)}%` : ""}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500">
-                        <span className="flex items-center gap-1 tabular-nums">
-                          <Coins size={13} aria-hidden="true" /><span className="sr-only">{position.instrument_type === "futures" ? "合約數量" : "持有"} </span>{number(position.display_quantity ?? Math.abs(position.quantity), 8)}
+              <details key={position.id} className="group px-4">
+                <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${position.market === "CRYPTO" || position.instrument_type === "futures" ? "bg-amber-50 text-amber-600" : "bg-accent-soft text-accent"}`}>
+                    {position.market === "CRYPTO" || position.instrument_type === "futures" ? <Bitcoin size={19} /> : <LineChart size={19} />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 font-semibold text-slate-800">
+                      <span className="truncate">{position.symbol.split(":")[0]}</span>
+                      {position.instrument_type === "futures" && (
+                        <span className={`flex shrink-0 items-center ${position.direction === "short" ? "text-red-600" : "text-emerald-700"}`}>
+                          <Zap size={12} aria-hidden="true" />{position.direction === "short" ? <TrendingDown size={13} aria-label="合約 · 做空" /> : <TrendingUp size={13} aria-label="合約 · 做多" />}
                         </span>
-                        <ChevronDown size={16} aria-label="查看細項" className="transition group-open:rotate-180" />
-                      </div>
-                    </div>
+                      )}
+                    </p>
+                    <p className="truncate text-xs tabular-nums text-slate-400">
+                      <span className="sr-only">{position.instrument_type === "futures" ? "合約數量" : "持有"} </span>{number(position.display_quantity ?? Math.abs(position.quantity), 8)} · {position.name || position.market}
+                    </p>
                   </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="font-bold text-slate-800">
+                      {position.instrument_type === "futures" ? <span className="sr-only">名目 </span> : null}{money(position.market_value_twd)}
+                    </p>
+                    <p className={`text-xs font-semibold ${position.profit_twd >= 0 ? "text-emerald-700" : "text-red-600"}`}>
+                      {money(position.profit_twd)}
+                      {position.instrument_type !== "futures" ? ` · ${number(position.profit_pct || 0, 2)}%` : ""}
+                    </p>
+                  </div>
+                  <ChevronDown size={16} aria-label="查看細項" className="-ml-1 shrink-0 text-slate-400 transition group-open:rotate-180" />
                 </summary>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-sm">
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-xs text-slate-400">{position.instrument_type === "futures" ? "標記價格" : "目前價格"}</p>
-                    <p className="mt-1 font-semibold text-slate-800">{money(position.price, position.currency)}</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-xs text-slate-400">{position.instrument_type === "futures" ? "進場價格" : "平均成本"}</p>
-                    <p className="mt-1 font-semibold text-slate-800">{money(position.average_cost, position.currency)}</p>
-                    <div className="mt-2">
-                      <Badge tone={position.cost_status === "estimated" ? "amber" : position.cost_status === "missing" ? "red" : "green"}>
-                        {position.instrument_type === "futures"
-                          ? "幣安合約同步"
-                          : position.cost_status === "estimated"
-                          ? "成本待確認"
-                          : position.cost_status === "missing"
-                            ? "尚未填成本"
-                            : position.cost_status === "confirmed"
-                              ? "成本已確認"
-                              : "自動計算"}
-                      </Badge>
-                    </div>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-xs text-slate-400">持倉帳戶</p>
-                    <p className="mt-1 font-medium text-slate-700">{position.account_name}（{position.owner_label}）</p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <p className="text-xs text-slate-400">資料狀態</p>
-                    <div className="mt-1"><Badge tone={position.stale ? "amber" : "green"}>{priceSourceLabel(position.price_source)}</Badge></div>
-                    <p className="mt-1 text-xs text-slate-400">{position.price_date || "尚無行情"}</p>
-                  </div>
+                <dl className="divide-y divide-slate-100 border-t border-slate-100">
+                  <Fact
+                    label={position.instrument_type === "futures" ? "標記價格" : "目前價格"}
+                    note={<span className={position.stale ? "text-amber-700" : undefined}>{priceSourceLabel(position.price_source)} · {position.price_date || "尚無行情"}</span>}
+                  >
+                    {money(position.price, position.currency)}
+                  </Fact>
+                  <Fact
+                    label={position.instrument_type === "futures" ? "進場價格" : "平均成本"}
+                    note={position.instrument_type !== "futures" && (position.cost_status === "estimated" || position.cost_status === "missing")
+                      && <span className="text-amber-700">{position.cost_status === "missing" ? "尚未填成本" : "成本待確認"}</span>}
+                  >
+                    {money(position.average_cost, position.currency)}
+                  </Fact>
+                </dl>
+                <div className="flex min-h-11 items-center gap-1 border-t border-slate-100 text-xs text-slate-500">
+                  <p className="min-w-0 flex-1 truncate"><span className="sr-only">持倉帳戶 </span>{position.account_name}（{position.owner_label}）</p>
                   {position.instrument_type === "futures" ? (
-                    <div className="sr-only">名目價值只表示合約曝險，不會重複計入投資總市值。持倉由幣安同步管理。</div>
-                  ) : <div className="col-span-2 flex justify-end gap-2">
+                    <span className="sr-only">名目價值只表示合約曝險，不會重複計入投資總市值。持倉由幣安同步管理。</span>
+                  ) : <>
                     <Button
-                      variant="secondary"
+                      variant="ghost"
                       icon={<Pencil size={18} />}
                       label="調整持倉與成本"
                       onClick={() => openQuantityAdjustment(position)}
                     />
                     <Button
-                      variant="danger"
+                      variant="ghost"
                       icon={<Trash2 size={18} />}
                       label="刪除持倉"
+                      className="-mr-2 text-red-600 hover:bg-red-50"
                       onClick={() => {
                         if (window.confirm(`確定刪除 ${position.symbol}？這會從持倉列表移除。`)) {
                           deletePosition.mutate(position.id);
@@ -795,7 +773,7 @@ export default function InvestmentsPage() {
                       }}
                       disabled={deletePosition.isPending}
                     />
-                  </div>}
+                  </>}
                 </div>
               </details>
             ))}
@@ -804,35 +782,30 @@ export default function InvestmentsPage() {
             <table className="w-full min-w-[900px]">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="px-5 py-4">標的</th>
-                  <th className="px-4 py-4">數量／方向</th>
-                  <th className="px-4 py-4 text-right">目前／標記價格</th>
-                  <th className="px-4 py-4 text-right">市值／名目價值</th>
-                  <th className="px-4 py-4 text-right">損益（折合 TWD）</th>
-                  <th className="px-5 py-4">資料狀態</th>
-                  <th className="w-14 px-3 py-4" />
+                  <th className="px-5 py-3">標的</th>
+                  <th className="whitespace-nowrap px-4 py-3">數量</th>
+                  <th className="px-4 py-3 text-right">目前價格</th>
+                  <th className="px-4 py-3 text-right">市值</th>
+                  <th className="px-4 py-3 text-right">損益</th>
+                  <th className="px-5 py-3">行情</th>
+                  <th className="w-28 px-3 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {displayPositions.map((position) => (
                   <tr key={position.id} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-2.5">
                       <div className="flex items-center gap-3">
                         <div className={`grid size-10 place-items-center rounded-xl ${position.market === "CRYPTO" || position.instrument_type === "futures" ? "bg-amber-50 text-amber-600" : "bg-accent-soft text-accent"}`}>
                           {position.market === "CRYPTO" || position.instrument_type === "futures" ? <Bitcoin size={18} /> : <LineChart size={18} />}
                         </div>
                         <div>
                           <p className="font-semibold text-slate-800">{position.symbol.split(":")[0]}</p>
-                          <p className="mt-1 text-xs text-slate-400">{position.name || position.market}</p>
-                          {position.instrument_type === "futures" && (
-                            <Badge tone={position.direction === "short" ? "red" : "green"}>
-                              <Zap size={12} aria-hidden="true" />{position.direction === "short" ? <TrendingDown size={13} aria-label="合約 · 做空" /> : <TrendingUp size={13} aria-label="合約 · 做多" />}
-                            </Badge>
-                          )}
+                          <p className="mt-0.5 text-xs text-slate-400">{position.name || position.market}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-sm text-slate-600">
+                    <td className="px-4 py-2.5 text-sm text-slate-600">
                       {number(position.display_quantity ?? Math.abs(position.quantity), 8)}
                       {position.instrument_type === "futures" && (
                         <p className={`mt-1 text-xs font-semibold ${position.direction === "short" ? "text-red-600" : "text-emerald-700"}`}>
@@ -840,25 +813,25 @@ export default function InvestmentsPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <p className="text-sm font-semibold text-slate-800">{money(position.price, position.currency)}</p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {position.instrument_type === "futures" ? "進場價" : "每單位成本"} {money(position.average_cost, position.currency)}
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {position.instrument_type === "futures" ? "進場" : "成本"} {money(position.average_cost, position.currency)}
                       </p>
                       {position.instrument_type !== "futures" && (position.cost_status === "estimated" || position.cost_status === "missing") && (
                         <p className="mt-1 text-xs font-medium text-amber-700">成本待確認</p>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <p className="text-sm font-bold text-slate-800">{money(position.market_value_twd)}</p>
                       {position.instrument_type === "futures" && (
-                        <p className="mt-1 text-xs font-medium text-amber-700">名目價值，不計入總市值</p>
+                        <p className="mt-1 text-xs font-medium text-amber-700">名目，不計入總市值</p>
                       )}
                       {position.currency !== "TWD" && (
-                        <p className="mt-1 text-xs text-slate-400">原幣 {money(position.market_value, position.currency)}</p>
+                        <p className="mt-0.5 text-xs text-slate-400">原幣 {money(position.market_value, position.currency)}</p>
                       )}
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right">
                       <p className={`text-sm font-bold ${position.profit_twd >= 0 ? "text-emerald-700" : "text-red-600"}`}>
                         {money(position.profit_twd)}
                       </p>
@@ -869,14 +842,14 @@ export default function InvestmentsPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-5 py-4">
-                      <Badge tone={position.stale ? "amber" : "green"}>
-                        {position.stale ? <Clock3 size={12} className="mr-1" /> : null}
+                    <td className="px-5 py-2.5">
+                      <p className={`flex items-center gap-1 whitespace-nowrap text-sm ${position.stale ? "text-amber-700" : "text-slate-600"}`}>
+                        {position.stale ? <Clock3 size={12} /> : null}
                         {priceSourceLabel(position.price_source)}
-                      </Badge>
-                      <p className="mt-1.5 text-xs text-slate-400">{position.price_date || "尚無行情"}</p>
+                      </p>
+                      <p className="mt-0.5 whitespace-nowrap text-xs text-slate-400">{position.price_date || "尚無行情"}</p>
                     </td>
-                    <td className="px-3 py-4 text-right">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
                       {position.instrument_type !== "futures" && <>
                       <Button
                         variant="ghost"
@@ -924,16 +897,10 @@ export default function InvestmentsPage() {
           setAdjustAverageCost("");
           setAdjustTotalCost("");
         }}
-        title="調整持倉與成本"
+        title={`調整 ${adjustingPosition?.symbol || ""} 持倉`}
         description="可用每單位成本或總投入金額校正；兩者會自動換算，不會新增收支或改動帳戶總額。"
       >
-        <form className="space-y-5" onSubmit={submitQuantityAdjustment}>
-          <div className="rounded-2xl bg-slate-50 p-4">
-            <p className="text-xs text-slate-400">目前調整</p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {adjustingPosition?.symbol} · {adjustingPosition?.account_name}
-            </p>
-          </div>
+        <form className="space-y-4" onSubmit={submitQuantityAdjustment}>
           <Field label="實際持有數量">
             <Input
               type="number"
@@ -946,25 +913,15 @@ export default function InvestmentsPage() {
               required
             />
           </Field>
-          {adjustingPosition && (
-            <div className={`rounded-2xl px-4 py-3 text-sm ${
-              adjustingPosition.cost_status === "estimated" || adjustingPosition.cost_status === "missing"
-                ? "bg-amber-50 text-amber-800"
-                : "bg-emerald-50 text-emerald-800"
-            }`}>
-              <p className="font-semibold">
-                {adjustingPosition.cost_status === "estimated"
-                  ? "這筆成本需要你確認一次"
-                  : adjustingPosition.cost_status === "missing"
-                    ? "這筆持倉還沒有成本"
-                    : "目前成本已有資料"}
-              </p>
-              <p className="mt-1 text-xs leading-5 opacity-80">{adjustingPosition.cost_note}</p>
-            </div>
+          {adjustingPosition && (adjustingPosition.cost_status === "estimated" || adjustingPosition.cost_status === "missing") && (
+            <p className="text-xs leading-5 text-amber-700">
+              {adjustingPosition.cost_status === "estimated" ? "這筆成本需要你確認一次" : "這筆持倉還沒有成本"}
+              <span className="sr-only">{adjustingPosition.cost_note}</span>
+            </p>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
             <Field
-              label={`每單位平均成本（${adjustingPosition?.currency || "TWD"}）`}
+              label={`每單位成本（${adjustingPosition?.currency || "TWD"}）`}
               hint="知道買入均價時填這裡"
             >
               <Input
@@ -1019,24 +976,21 @@ export default function InvestmentsPage() {
         onClose={closeTradeDialog}
         title={tradeSide === "buy" ? "買入投資" : "賣出投資"}
         description="記錄標的、成交金額與帳戶。"
+        action={<Button variant="ghost" icon={<ArrowLeftRight size={18} />} label={`改成${tradeSide === "buy" ? "賣出" : "買入"}`} disabled={createTrade.isPending} onClick={() => openTradeDialog(tradeSide === "buy" ? "sell" : "buy")} />}
       >
         <Swap id={tradeSide} resize>
         <form className="space-y-4" onSubmit={submitTrade}>
           {investmentAccounts.length === 0 && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
+            <div className="flex items-center gap-2 text-amber-800">
               <CircleAlert size={18} aria-hidden="true" />
               <span className="sr-only">請先到「帳戶」建立證券或加密貨幣帳戶。</span>
-              <Link to="/accounts?quick=create" aria-label="建立帳戶" className="ml-auto grid size-9 place-items-center rounded-full bg-white"><Plus size={18} aria-hidden="true" /></Link>
+              <Link to="/accounts?quick=create" aria-label="建立帳戶" className="ml-auto grid size-11 place-items-center rounded-full bg-amber-50"><Plus size={18} aria-hidden="true" /></Link>
             </div>
           )}
-          <div className="flex justify-end">
-            <Button variant="ghost" icon={<ArrowLeftRight size={18} />} label={`改成${tradeSide === "buy" ? "賣出" : "買入"}`} disabled={createTrade.isPending} onClick={() => openTradeDialog(tradeSide === "buy" ? "sell" : "buy")} />
-          </div>
-
           <div className="space-y-3">
             {tradeSide === "buy" ? (
               <>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-3">
                   <Field label="市場">
                     <Select name="market" value={selectedMarket} onChange={(event) => changeMarket(event.target.value)}>
                       {markets.map((market) => <option key={market.value} value={market.value}>{market.label}</option>)}
@@ -1053,7 +1007,7 @@ export default function InvestmentsPage() {
                   </Field>
                 </div>
                 {assetChoice === customAssetValue && (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label="代號" hint={selectedMarket === "CRYPTO" ? "請填 CoinGecko ID，例如 bitcoin。" : undefined}>
                       <Input
                         value={customSymbol}
@@ -1080,7 +1034,7 @@ export default function InvestmentsPage() {
                 </Select>
                 {sellPositions.length === 0 && <p className="text-xs text-amber-700">目前沒有可賣出的持倉。</p>}
                 {selectedSellPosition && (
-                  <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
+                  <p className="text-xs leading-5 text-slate-500">
                     目前持有 {number(selectedSellPosition.quantity, 8)}，平均成本 {money(selectedSellPosition.average_cost, selectedSellPosition.currency)}
                   </p>
                 )}
@@ -1090,7 +1044,7 @@ export default function InvestmentsPage() {
 
 
           <div className="space-y-3">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.9fr)] gap-3">
               <Field label={tradeSide === "buy" ? "買入數量" : "賣出數量"}>
                 <Input
                   name="quantity"
@@ -1107,7 +1061,7 @@ export default function InvestmentsPage() {
               </Field>
               <Field label="成交總額" hint={tradeSide === "buy" ? "這次總共付多少" : "這次總共拿回多少"}>
                 <div className="flex gap-2">
-                  <Select className="w-28 shrink-0" value={selectedCurrency} onChange={(event) => setSelectedCurrency(event.target.value)}>
+                  <Select className="w-[5.5rem] shrink-0 sm:w-28" value={selectedCurrency} onChange={(event) => setSelectedCurrency(event.target.value)}>
                     {COMMON_CURRENCIES.map((currency) => <option key={currency}>{currency}</option>)}
                   </Select>
                   <Input
@@ -1149,18 +1103,12 @@ export default function InvestmentsPage() {
                     ))}
                   </Select>
                 </Field>
-              ) : (
-                <div className="rounded-xl bg-slate-50 px-4 py-3">
-                  <p className="text-xs text-slate-400">持倉帳戶</p>
-                  <p className="mt-1 text-sm font-medium text-slate-700">{selectedHoldingAccount?.name || "選擇持倉後自動帶入"}</p>
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
 
-          <details className="group rounded-2xl border border-slate-200 px-4 py-3">
-            <summary aria-label="其他設定（日期、手動價格）" className="cursor-pointer list-none text-slate-500"><Ellipsis size={20} aria-hidden="true" /></summary>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <FormOptions title="其他設定（日期、手動價格）">
+            <div className="grid grid-cols-2 gap-3">
               <Field label="交易日期">
                 <DateInput name="trade_date" defaultValue={taipeiDateInputValue()} required />
               </Field>
@@ -1168,28 +1116,15 @@ export default function InvestmentsPage() {
                 <Input name="manual_price" type="number" step="any" min="0" placeholder="選填" />
               </Field>
             </div>
-          </details>
+          </FormOptions>
 
           {tradeQuantityValue > 0 && tradeTotalValue > 0 && selectedCashAccount && (
-            <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900">
-              <p className="font-semibold">儲存後會發生：</p>
-              <div className="mt-2 space-y-1 text-xs leading-5 text-emerald-800">
-                <p>• {tradeSide === "buy" ? "增加" : "減少"} {number(tradeQuantityValue, 8)} 個 {selectedAssetName}</p>
-                <p>
-                  • {selectedCashAccount.name}：
-                  {balanceIncludesPositions
-                    ? "帳戶總額不重複變動"
-                    : money(tradeSide === "buy" ? -tradeTotalValue : tradeTotalValue, selectedCurrency, { signed: true })}
-                </p>
-                <p>• 不會列入日常收入或支出</p>
-              </div>
-            </div>
-          )}
-
-          {balanceIncludesPositions && !(tradeQuantityValue > 0 && tradeTotalValue > 0) && (
-            <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
-              這個帳戶的餘額已包含持倉，本次只更新持倉明細，不會重複改動帳戶總額。
-            </div>
+            <p className="text-xs leading-5 text-slate-500">
+              {selectedCashAccount.name}：{balanceIncludesPositions
+                ? "餘額已包含持倉，總額不變"
+                : money(tradeSide === "buy" ? -tradeTotalValue : tradeTotalValue, selectedCurrency, { signed: true })}
+              <span className="sr-only">；{tradeSide === "buy" ? "增加" : "減少"} {number(tradeQuantityValue, 8)} 個 {selectedAssetName}；不會列入日常收入或支出</span>
+            </p>
           )}
           {createTrade.isError && <p className="text-sm text-red-600">{(createTrade.error as Error).message}</p>}
 

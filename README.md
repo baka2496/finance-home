@@ -23,7 +23,7 @@
     <td>
       <ul>
         <li><strong>全方位資產追蹤</strong>：在同一個儀表板管理銀行帳戶、信用卡、收支交易、投資組合、加密貨幣與負債，並保留每日資產淨值快照。</li>
-        <li><strong>自動更新市場報價與匯率</strong>：串接證交所／櫃買中心（台股）、Alpha Vantage（美股）、CoinGecko（加密貨幣）與中央銀行匯率資料。</li>
+        <li><strong>自動更新市場報價與匯率</strong>：串接證交所／櫃買中心（台股）、Alpha Vantage（美股）、CoinGecko（加密貨幣）與中央銀行匯率資料；央行尚未公布的日子先用期交所的每日匯率。</li>
         <li><strong>Gmail 信用卡帳單唯讀同步（選用）</strong>：僅讀取你設定規則符合的刷卡通知與電子帳單，自動對帳並防重複匯入；絕不登入網銀、不發起實際扣款。</li>
         <li><strong>隱私與展示資料庫完全隔離</strong>：日常使用 <code>data/finance.db</code>，對外簡報或展示可一鍵切換匿名假資料 <code>data/demo.db</code>（<code>run-demo.ps1</code>）。</li>
         <li><strong>彈性部署選項</strong>：預設跑在自己電腦最安心；需要手機在外檢視時，可搭配 Netlify Scheduled Functions、Oracle Always Free VM 或本機 Tailscale Funnel，雲端版採 Fail-Closed 強制密碼登入保護。</li>

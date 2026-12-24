@@ -68,7 +68,7 @@ function RecentTransactions({ owner }: { owner: string }) {
   const items = (recent.data || []).filter((item) => item.transaction_kind !== "transfer").slice(0, 5);
 
   return (
-    <Card className="p-5 sm:p-6" aria-label="最近交易">
+    <Card className="p-4 sm:p-6" aria-label="最近交易">
       <div className="mb-1 flex items-center justify-between">
         <h2 className="text-slate-400"><ReceiptText size={20} aria-hidden="true" /><span className="sr-only">最近交易</span></h2>
         <Link to="/transactions" aria-label="全部交易" className="-mr-2 grid size-10 place-items-center rounded-full text-accent hover:bg-accent-soft"><ChevronRight size={20} aria-hidden="true" /></Link>
@@ -85,7 +85,7 @@ function RecentTransactions({ owner }: { owner: string }) {
             const income = item.base_amount > 0;
             const tint = colorOf(item.category_name || "未分類", income);
             return (
-              <li key={item.id} className="flex items-center gap-3 py-3">
+              <li key={item.id} className="flex items-center gap-3 py-2">
                 <CategoryBadge
                   name={item.category_name || "未分類"}
                   icon={icons.get(item.category_name || "未分類")}
@@ -176,8 +176,8 @@ export default function DashboardPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-            <Card aria-label="淨資產" className="flex flex-col justify-center overflow-hidden p-5 pb-3 sm:p-6 sm:pb-3">
+          <div className="grid gap-3 sm:gap-4 xl:grid-cols-[1.35fr_1fr]">
+            <Card aria-label="淨資產" className="flex flex-col justify-center overflow-hidden p-4 pb-2 sm:p-6 sm:pb-3">
               <p className="flex items-center gap-2 text-sm text-slate-500"><Landmark size={18} aria-hidden="true" />淨資產</p>
               <p className="mt-1 font-display text-[40px] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-5xl"><Amount value={money(data.net_worth)} /></p>
               <NetWorthTrendChart trend={data.net_worth_trend} />
@@ -197,16 +197,16 @@ export default function DashboardPage() {
             </FigureRow>
           </div>
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-            <Card className="p-5 sm:p-6">
-              <div className="mb-5 flex items-center justify-between">
+          <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.35fr_1fr]">
+            <Card className="p-4 sm:p-6">
+              <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-slate-400"><BarChart3 size={20} aria-hidden="true" /><span className="sr-only">近六個月現金流</span></h2>
                 <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
                 <Badge tone={saved ? "green" : "red"}>
                   {saved ? <TrendingUp size={16} aria-label="本月有結餘" /> : <TrendingDown size={16} aria-label="本月支出較高" />}
                 </Badge>
               </div>
-              <div className="h-[280px]">
+              <div className="h-[190px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.cashflow_trend} barGap={6} accessibilityLayer={false}>
                     <CartesianGrid vertical={false} stroke={chartTheme.grid} />
@@ -223,14 +223,14 @@ export default function DashboardPage() {
             <RecentTransactions owner={ownerFilter} />
           </div>
 
-          <div className="mt-4">
-            <Card className="p-5 sm:p-6">
+          <div className="mt-3 sm:mt-4">
+            <Card className="p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <h2 className="text-slate-400"><LineChart size={20} aria-hidden="true" /><span className="sr-only">資產走勢圖</span></h2>
                 <ChartLegend items={[{ name: "總資產", color: chartTheme.ink }, { name: "淨資產", color: chartTheme.accent }, { name: "總負債", color: chartTheme.danger }]} />
               </div>
               {data.net_worth_trend.length ? (
-                <div className="mt-5 h-[280px]">
+                <div className="mt-3 h-[190px] sm:h-[280px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={withTime(data.net_worth_trend)} accessibilityLayer={false}>
                       <defs>
@@ -264,12 +264,12 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          <div className="mt-4 grid gap-4 xl:grid-cols-2">
-            <Card className="p-5 sm:p-6">
+          <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-2">
+            <Card className="p-4 sm:p-6">
               <h2 className="mb-3 text-slate-400"><PieIcon size={20} aria-hidden="true" /><span className="sr-only">資產配置</span></h2>
               {data.allocation.length ? (
                 <>
-                  <div className="mx-auto h-[200px] max-w-sm">
+                  <div className="mx-auto h-[180px] max-w-sm">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart accessibilityLayer={false}>
                         <Pie data={data.allocation} dataKey="value" nameKey="name" innerRadius={60} outerRadius={86} paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false}>
@@ -296,10 +296,10 @@ export default function DashboardPage() {
               )}
             </Card>
 
-            <Card className="p-5 sm:p-6">
+            <Card className="p-4 sm:p-6">
               <h2 className="text-slate-400"><ChartBar size={20} aria-hidden="true" /><span className="sr-only">本月支出重點</span></h2>
               {data.category_expenses.length ? (
-                <div className="mt-5 space-y-4">
+                <div className="mt-3 space-y-3">
                   {data.category_expenses.slice(0, 5).map((item) => {
                     const percentage = data.month_expense ? (item.value / data.month_expense) * 100 : 0;
                     const tint = colorOf(item.name);
@@ -307,7 +307,7 @@ export default function DashboardPage() {
                       <div key={item.name} className="flex items-center gap-3">
                         <CategoryBadge name={item.name} icon={icons.get(item.name)} tint={tint} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <div className="mb-1.5 flex items-center text-sm">
+                          <div className="mb-1 flex items-center text-sm">
                             <span className="font-medium text-slate-700">{item.name}</span>
                             <span className="ml-auto font-semibold text-ink">{money(item.value)}</span>
                           </div>
