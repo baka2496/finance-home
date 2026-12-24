@@ -71,6 +71,17 @@ interface Rule {
   account_name?: string;
 }
 
+interface FxRate {
+  currency: string;
+  rate_date: string;
+  rate_to_twd: number;
+  source: string;
+}
+
+const FX_SOURCE_LABELS: Record<string, string> = { CBC: "央行", TAIFEX: "期交所", manual: "手動" };
+
+const slashDate = (value: string) => value.replaceAll("-", "/");
+
 interface BinanceConnection {
   account_id: number;
   account_name: string;
@@ -356,6 +367,9 @@ export default function SettingsPage() {
 
   const rules = useQuery({ queryKey: ["rules"], queryFn: () => api<Rule[]>("/rules") });
   const categories = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
+  const fxRates = useQuery({ queryKey: ["fx"], queryFn: () => api<FxRate[]>("/fx") });
+  const usdRate = fxRates.data?.find((rate) => rate.currency === "USD");
+  const fxStatus = fxRates.isError ? "載入失敗" : fxRates.isPending ? "載入中" : usdRate ? slashDate(usdRate.rate_date) : "尚未更新";
   const binanceConnections = useQuery({
     queryKey: ["binance-connections"],
     queryFn: () => api<BinanceConnection[]>("/exchanges/binance"),
@@ -399,11 +413,10 @@ export default function SettingsPage() {
   const settingsQueries: [string, { isError: boolean; refetch: () => unknown }][] = [
     ["自動分類", rules], ["分類選項", categories], ["交易所連線", binanceConnections],
     ["背景同步", automationStatus], ["帳戶", accounts], ["信用卡規則", emailRules],
-    ["信用卡帳單", cardBills], ["信用卡帳期", cardCycles],
+    ["信用卡帳單", cardBills], ["信用卡帳期", cardCycles], ["匯率", fxRates],
   ];
   const failedQueries = settingsQueries.filter(([, query]) => query.isError);
   const paymentAccounts = (accounts.data || []).filter((account) => account.nature === "asset");
-  const [latestFxDate, setLatestFxDate] = useState("");
   const blockedConnections = (binanceConnections.data || []).filter((item) => {
     const until = utcDate(item.backoff_until);
     return Boolean(until && until.getTime() > Date.now());
@@ -423,10 +436,12 @@ export default function SettingsPage() {
   ].filter((group) => group.items.length > 0);
 
   const refreshFx = useMutation({
-    mutationFn: () => api<{ saved: number; latest_date?: string }>("/fx/refresh", { method: "POST" }),
+    mutationFn: () => api<{ latest_date: string; errors?: string[] }>("/fx/refresh", { method: "POST" }),
     onSuccess: (result) => {
-      if (result.latest_date) setLatestFxDate(result.latest_date);
-      setMessage(`央行匯率更新完成，寫入 ${result.saved} 筆資料。`);
+      invalidateFinanceData(client, ["fx"]);
+      const done = `匯率已更新到 ${slashDate(result.latest_date)}`;
+      if (result.errors?.length) setMessage(`${done}；${result.errors.join("、")}。`, "warning");
+      else setMessage(`${done}。`);
     },
     onError: (error) => showError(friendlySettingsMessage((error as Error).message, "操作尚未完成，輸入內容已保留，請稍後再試。")),
   });
@@ -908,7 +923,7 @@ export default function SettingsPage() {
           id="market"
           icon={<RefreshCw size={18} />}
           title="行情與匯率"
-          status={latestFxDate || "尚未更新"}
+          status={fxStatus}
         >
         <Card className="settings-detail-card p-6">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -920,8 +935,13 @@ export default function SettingsPage() {
             <div className="rounded-2xl border border-slate-100 p-4">
               <p className="text-xs text-slate-400">匯率資料</p>
               <p className="mt-2 text-sm font-semibold text-slate-800">
-                {latestFxDate || "尚未更新"}
+                {usdRate ? `1 美元 = ${usdRate.rate_to_twd.toFixed(3)} 台幣` : fxStatus}
               </p>
+              {usdRate && (
+                <p className="mt-2 text-xs leading-5 text-slate-400">
+                  {slashDate(usdRate.rate_date)} · {FX_SOURCE_LABELS[usdRate.source] ?? usdRate.source}
+                </p>
+              )}
             </div>
           </div>
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">

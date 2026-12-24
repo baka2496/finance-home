@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "../api";
@@ -80,4 +81,35 @@ it("every section says its title once: not again, nor its icon, inside the opene
     const decorations = [...content.querySelectorAll("svg")].filter((svg) => !svg.closest("button")).map(iconName);
     expect(decorations, title).not.toContain(iconName(row.querySelector("svg")!));
   }
+});
+
+// 2026-12-24: the page said "尚未更新" until the button was pressed, while the rate in use was 24 days old.
+it("shows the exchange rate in use with its day, and the new one after an update", async () => {
+  const defaultApi = vi.mocked(api).getMockImplementation()!;
+  let usd = { currency: "USD", rate_date: "2026-11-30", rate_to_twd: 32.946, source: "CBC", manual: false };
+  let errors: string[] = [];
+  vi.mocked(api).mockImplementation(async (path, options) => {
+    if (path === "/fx") return [{ ...usd, currency: "KRW", rate_date: "2026-10-01" }, usd];
+    if (path === "/fx/refresh") {
+      usd = { ...usd, rate_date: "2026-12-23", rate_to_twd: 33.096, source: "TAIFEX" };
+      return { saved: 6512, latest_date: "2026-12-23", errors };
+    }
+    return defaultApi(path, options);
+  });
+  show();
+  const row = document.querySelector<HTMLElement>("[aria-controls='settings-market-content'], [aria-controls^='settings-market']")!;
+  await waitFor(() => expect(row.textContent).toContain("2026/11/30"));
+  expect(screen.getByText("1 美元 = 32.946 台幣")).toBeTruthy();
+  expect(screen.getByText("2026/11/30 · 央行")).toBeTruthy();
+
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "更新匯率", hidden: true }));
+  expect(await screen.findByText("匯率已更新到 2026/12/23。")).toBeTruthy();
+  expect(await screen.findByText("1 美元 = 33.096 台幣")).toBeTruthy();
+  expect(screen.getByText("2026/12/23 · 期交所")).toBeTruthy();
+  expect(row.textContent).toContain("2026/12/23");
+
+  errors = ["央行匯率暫時無法取得（ConnectError）"];
+  await user.click(screen.getByRole("button", { name: "更新匯率", hidden: true }));
+  expect(await screen.findByText("匯率已更新到 2026/12/23；央行匯率暫時無法取得（ConnectError）。")).toBeTruthy();
 });

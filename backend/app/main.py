@@ -29,7 +29,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import delete, func, inspect as sqlalchemy_inspect, select, text
+from sqlalchemy import and_, delete, func, inspect as sqlalchemy_inspect, select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
@@ -464,6 +464,11 @@ def _automation_status_payload(db: Session) -> dict[str, Any]:
 
 # The update runs every hour, so this many hours without one is not a short outage.
 AUTOMATION_STALLED_HOURS = 6
+# Every sixth hourly run. A day's rate comes out early the next morning, so once
+# a day could show it up to a day late.
+FX_REFRESH_AFTER = timedelta(hours=5, minutes=30)
+# Longer than the market's longest holiday (Lunar New Year).
+FX_STALE_DAYS = 14
 
 
 def _automation_stalled_hours(db: Session, now: datetime) -> int | None:
@@ -483,7 +488,7 @@ def _should_refresh_fx(db: Session, now: datetime) -> bool:
     if not last_attempt:
         return True
     try:
-        return now - datetime.fromisoformat(last_attempt) >= timedelta(hours=24)
+        return now - datetime.fromisoformat(last_attempt) >= FX_REFRESH_AFTER
     except ValueError:
         return True
 
@@ -531,6 +536,7 @@ def run_automatic_updates() -> None:
             db.commit()
             try:
                 fx_result = refresh_fx_rates(db)
+                errors.extend(fx_result["errors"])
             except Exception as exc:
                 db.rollback()
                 errors.append(f"匯率：{exc}")
@@ -889,6 +895,18 @@ def actionable_reminders(db: DB, owner: str = "all"):
         reminders.append({"id": "automation", "label": f"自動更新已停 {length}", "action": "查看同步狀態", "href": "/settings#exchange", "tone": "warning"})
     accounts = db.scalars(select(Account).where(Account.owner == owner) if owner != "all" else select(Account)).all()
     account_ids = [row.id for row in accounts if not row.archived]
+    # On 2026-12-24 the newest rate was from 11-30 and nothing said so.
+    newest_rate = func.max(FxRate.rate_date)
+    oldest = db.scalar(
+        select(newest_rate)
+        .where(FxRate.currency != "TWD", FxRate.currency.in_(
+            select(Position.currency).where(Position.account_id.in_(account_ids), Position.archived.is_(False))))
+        .group_by(FxRate.currency)
+        .order_by(newest_rate)
+        .limit(1)
+    )
+    if oldest and (days := (date.today() - oldest).days) > FX_STALE_DAYS:
+        reminders.append({"id": "fx", "label": f"匯率停在 {oldest.month}/{oldest.day}，已 {days} 天沒更新", "action": "查看匯率", "href": "/settings#market", "tone": "warning"})
     uncategorized = db.scalar(select(func.count(Transaction.id)).outerjoin(Category).where(
         Transaction.account_id.in_(account_ids), Transaction.excluded.is_(False),
         Transaction.transaction_kind.in_(["income", "expense", "interest"]),
@@ -2296,7 +2314,7 @@ def update_market_prices(db: DB, force: bool = False):
     ]
     if missing_fx:
         try:
-            refresh_fx_rates(db)
+            fx_error = "、".join(refresh_fx_rates(db)["errors"])
         except Exception as exc:
             fx_error = f"匯率更新失敗：{exc}"
 
@@ -2308,25 +2326,23 @@ def update_market_prices(db: DB, force: bool = False):
 
 @app.get("/api/fx")
 def list_fx(db: DB):
-    currencies = db.scalars(select(FxRate.currency).distinct().order_by(FxRate.currency)).all()
-    result = []
-    for currency in currencies:
-        latest = db.scalar(
-            select(FxRate)
-            .where(FxRate.currency == currency)
-            .order_by(FxRate.rate_date.desc(), FxRate.manual.desc())
-        )
-        if latest:
-            result.append(
-                {
-                    "currency": currency,
-                    "rate_date": latest.rate_date,
-                    "rate_to_twd": float(latest.rate_to_twd),
-                    "source": latest.source,
-                    "manual": latest.manual,
-                }
-            )
-    return result
+    """The newest rate of each currency. One rate per currency and day, so the newest day is one row."""
+    newest = select(FxRate.currency, func.max(FxRate.rate_date).label("day")).group_by(FxRate.currency).subquery()
+    rows = db.scalars(
+        select(FxRate)
+        .join(newest, and_(FxRate.currency == newest.c.currency, FxRate.rate_date == newest.c.day))
+        .order_by(FxRate.currency)
+    ).all()
+    return [
+        {
+            "currency": row.currency,
+            "rate_date": row.rate_date,
+            "rate_to_twd": float(row.rate_to_twd),
+            "source": row.source,
+            "manual": row.manual,
+        }
+        for row in rows
+    ]
 
 
 @app.post("/api/fx/refresh")
@@ -2334,7 +2350,7 @@ def update_fx(db: DB):
     try:
         return refresh_fx_rates(db)
     except Exception as exc:
-        raise HTTPException(502, f"無法更新央行匯率：{exc}") from exc
+        raise HTTPException(502, f"無法更新匯率：{exc}") from exc
 
 
 @app.post("/api/fx/manual")

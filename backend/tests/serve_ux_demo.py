@@ -55,7 +55,7 @@ def qa_db():
         yield db
 main.app.dependency_overrides[get_db] = qa_db
 main.refresh_market_prices = lambda *args, **kwargs: {"updated": 0, "skipped": 0, "errors": [], "details": []}
-main.refresh_fx_rates = lambda *args, **kwargs: {"saved": 0}
+main.refresh_fx_rates = lambda *args, **kwargs: {"saved": 0, "latest_date": str(date.today()), "errors": []}
 def qa_sync(*args, **kwargs):
     import time
     time.sleep(2)
