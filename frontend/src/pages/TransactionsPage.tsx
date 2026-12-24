@@ -16,12 +16,10 @@ import {
   Search,
   Sparkles,
   SlidersHorizontal,
-  Trash2,
   Undo2,
   Upload,
   Download,
   Eye,
-  EyeOff,
   FilterX,
   CalendarDays,
   CalendarRange,
@@ -48,12 +46,12 @@ import { Appear, Swap } from "../motion";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, CsvInspection, Transaction, TransactionPage } from "../types";
 import {
-  Badge,
   Button,
   Card,
   DateInput,
   Dialog,
   EmptyState,
+  InfoRow,
   Field,
   FormActions,
   FormOptions,
@@ -603,11 +601,11 @@ export default function TransactionsPage() {
         <Appear
           motion="row"
           key={pending.account_id}
-          className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-amber-50 px-4 py-2 text-amber-900"
         >
           <div className="min-w-0">
             <p className="font-semibold">{pending.account_name} · {pending.count}</p>
-            <p className="mt-1 text-sm tabular-nums text-amber-700">{money(pending.current_balance)} → {money(pending.balance_after)}</p>
+            <p className="text-sm tabular-nums text-amber-700">{money(pending.current_balance)} → {money(pending.balance_after)}</p>
             <p className="sr-only">{pending.account_name}有 {pending.count} 筆匯入明細尚未反映在餘額，同步後不會重複套用。</p>
           </div>
           <Button
@@ -626,9 +624,10 @@ export default function TransactionsPage() {
         </p>
       )}
 
-      <Card className="mb-5 p-4">
-        <div className="grid min-w-0 grid-flow-row-dense grid-cols-[minmax(0,1fr)_auto] gap-2.5 sm:grid-flow-row sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <div className="relative min-w-0">
+      <Card className="mb-3 p-3 sm:p-4">
+        {/* Phones: search and the filter button on one line, month and account on the next. */}
+        <div className="grid min-w-0 grid-flow-row-dense grid-cols-[minmax(0,1fr)_auto] gap-2 min-[370px]:grid-cols-[11rem_minmax(0,1fr)_auto] sm:grid-flow-row sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div className="relative min-w-0 min-[370px]:col-span-2 sm:col-span-1">
             <Search className="absolute left-3 top-3.5 text-slate-400" size={16} />
             <Input
               className="pl-9"
@@ -637,9 +636,9 @@ export default function TransactionsPage() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <div className="col-span-2 flex min-w-0 items-center gap-1 sm:col-span-1">
+          <div className="col-span-2 flex min-w-0 items-center min-[370px]:col-span-1">
             <Button variant="ghost" aria-label="上一個月" className="shrink-0 px-2" onClick={() => shiftMonth(-1)}><ChevronLeft size={16} /></Button>
-            <MonthInput value={month} onChange={(event) => setMonth(event.target.value)} aria-label="查看月份" />
+            <MonthInput className="max-sm:justify-center max-sm:px-1 max-sm:[&_svg]:hidden" value={month} onChange={(event) => setMonth(event.target.value)} aria-label="查看月份" />
             <Button variant="ghost" aria-label="下一個月" className="shrink-0 px-2" onClick={() => shiftMonth(1)}><ChevronRight size={16} /></Button>
           </div>
           <Select className="col-span-2 sm:col-span-1" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
@@ -655,12 +654,12 @@ export default function TransactionsPage() {
             icon={<SlidersHorizontal size={19} />}
             label={`更多篩選${activeAdvancedFilterCount > 0 ? `（${activeAdvancedFilterCount}）` : ""}`}
             badge={activeAdvancedFilterCount || undefined}
-            className="col-start-2 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto"
+            className="col-start-2 row-start-1 justify-self-end min-[370px]:col-start-3 sm:col-start-auto sm:row-start-auto"
             onClick={() => setAdvancedFiltersOpen((value) => !value)}
             aria-expanded={advancedFiltersOpen}
           />
         </div>
-        {advancedFiltersOpen && <Appear motion="grow" className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+        {advancedFiltersOpen && <Appear motion="grow" className="mt-2 flex flex-wrap gap-1 border-t border-slate-100 pt-2">
           <Button variant={month === currentMonth ? "secondary" : "ghost"} icon={<CalendarDays size={19} />} label="本月" aria-pressed={month === currentMonth} onClick={() => setMonth(currentMonth)} />
           <Button variant={!month ? "secondary" : "ghost"} icon={<CalendarRange size={19} />} label="所有月份" aria-pressed={!month} onClick={() => setMonth("")} />
           <Button variant={excluded ? "secondary" : "ghost"} icon={<ArchiveX size={19} />} label={excluded ? "返回一般交易" : "查看已排除"} aria-pressed={excluded} onClick={() => setFilters((value) => ({ ...value, excluded: !excluded, onlyUnclassified: false, page: 1 }))} />
@@ -672,7 +671,7 @@ export default function TransactionsPage() {
         {(transactions.isFetching || search !== searchQuery) && (
           <Appear
             motion="grow"
-            className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"
+            className="mt-2 flex items-center gap-2 text-sm font-medium text-emerald-700"
             role="status"
             aria-live="polite"
           >
@@ -683,7 +682,7 @@ export default function TransactionsPage() {
       </Card>
 
       {/* One short row: how many, then the 待分類 / batch-tag / page buttons beside it (2026-12-19: no lonely rows). */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex min-h-10 flex-wrap items-center gap-1 pl-1">
         <p className="mr-auto flex items-center gap-1.5 text-sm text-slate-500" aria-live="polite">
           {excluded ? <ArchiveX size={15} aria-label="已排除 · 不列入統計" /> : <ReceiptText size={15} aria-hidden="true" />}
           {transactions.isPending ? (
@@ -715,7 +714,7 @@ export default function TransactionsPage() {
         )}
       </div>
       {(classificationMessage || reclassifyTransactions.isError) && (
-        <Appear motion="grow" className={`mb-5 rounded-xl px-4 py-3 text-sm ${
+        <Appear motion="grow" className={`mb-3 rounded-xl px-4 py-2.5 text-sm ${
           reclassifyTransactions.isError
             ? "bg-red-50 text-red-700"
             : "bg-emerald-50 text-emerald-700"
@@ -779,7 +778,7 @@ export default function TransactionsPage() {
           <>
           <div className="divide-y divide-slate-100 md:hidden">
             {filteredTransactions.map((transaction) => (
-              <details key={transaction.id} className="group px-4 py-3">
+              <details key={transaction.id} className="group px-4 py-2.5">
                 <summary className="cursor-pointer list-none">
                   <div className="flex items-center gap-3">
                     <TransactionBadge transaction={transaction} icons={categoryIcons} colorOf={categoryColorOf} />
@@ -798,32 +797,14 @@ export default function TransactionsPage() {
                   </div>
                 </summary>
                 {batchMode && !excluded && transaction.can_correct && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedIds.includes(transaction.id)} onChange={() => toggleSelected(transaction.id)} />選取 {transaction.description}</label>}
-                <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <p className="text-xs text-slate-400">來源</p>
-                      <p className="mt-1 font-medium text-slate-700">{transactionSourceLabel(transaction.source)}</p>
-                    </div>
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <p className="text-xs text-slate-400">類型</p>
-                      <div className="mt-1">
-                        <Badge tone={transaction.transaction_kind === "transfer" ? "blue" : transaction.base_amount >= 0 ? "green" : "slate"}>
-                          {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs text-slate-500">分類</p>
-                    <TransactionCategory transaction={transaction} categories={categories.data || []} onSaved={onCategorySaved} />
-                  </div>
-                  {transaction.currency !== "TWD" && (
-                    <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                      原幣金額：{money(Math.abs(transaction.amount), transaction.currency)}
-                      {transaction.fx_estimated ? " · 使用估算匯率" : ""}
-                    </p>
-                  )}
-                  {transaction.can_correct && <div className="flex justify-end"><Button variant="secondary" icon={transaction.excluded ? <Undo2 size={18} /> : <Pencil size={18} />} label={transaction.excluded ? "查看／復原" : "更正／排除"} onClick={() => setCorrecting(transaction)} /></div>}
+                {/* One line: category, where it came from, and the pencil. */}
+                <div className="mt-2.5 flex items-center gap-2.5 border-t border-slate-100 pt-1">
+                  <TransactionCategory transaction={transaction} categories={categories.data || []} onSaved={onCategorySaved} />
+                  <p className="min-w-0 flex-1 text-xs leading-4 text-slate-500">
+                    {transactionSourceLabel(transaction.source)} · {kindLabels[transaction.transaction_kind] || transaction.transaction_kind}
+                    {transaction.currency !== "TWD" && ` · 原幣 ${money(Math.abs(transaction.amount), transaction.currency)}${transaction.fx_estimated ? "（估算匯率）" : ""}`}
+                  </p>
+                  {transaction.can_correct && <Button variant="ghost" icon={transaction.excluded ? <Undo2 size={18} /> : <Pencil size={18} />} label={transaction.excluded ? "查看／復原" : "更正／排除"} className="-mr-2 shrink-0" onClick={() => setCorrecting(transaction)} />}
                 </div>
               </details>
             ))}
@@ -935,7 +916,7 @@ export default function TransactionsPage() {
             <div className="space-y-3">
               <div className="grid gap-4">
                 {accounts.isLoading ? (
-                  <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">正在載入貸款帳戶…</div>
+                  <p className="text-sm text-slate-500">正在載入貸款帳戶…</p>
                 ) : loanAccountOptions.length > 0 ? (
                   <Field label="貸款帳戶">
                     <Select
@@ -952,28 +933,22 @@ export default function TransactionsPage() {
                     </Select>
                   </Field>
                 ) : (
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                    <div className="flex items-start gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600">
-                        <RepayIcon size={20} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="sr-only">目前沒有可選的貸款帳戶。先建立貸款帳戶，才能分開記錄本金與利息。</p>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          icon={<Plus size={20} />}
-                          label="建立貸款帳戶"
-                          onClick={() => navigate("/accounts?quick=loan")}
-                        />
-                      </div>
-                    </div>
+                  <div className="flex items-center justify-between gap-3 text-sm text-amber-700">
+                    <span className="flex items-center gap-2"><RepayIcon size={20} />還沒有貸款帳戶</span>
+                    <span className="sr-only">先建立貸款帳戶，才能分開記錄本金與利息。</span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      icon={<Plus size={20} />}
+                      label="建立貸款帳戶"
+                      onClick={() => navigate("/accounts?quick=loan")}
+                    />
                   </div>
                 )}
               </div>
               {loanAccountOptions.length > 0 && (
                 <>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label="本金">
                       <Input name="principal" type="number" inputMode="decimal" min="0" step="any" placeholder="0" required />
                     </Field>
@@ -1104,8 +1079,8 @@ export default function TransactionsPage() {
         <Swap id={!inspection ? "file" : importResult ? "result" : "check"} resize>
         {!inspection ? (
           <div>
-            <label data-press className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-8 text-center hover:border-emerald-400 hover:bg-emerald-50/40">
-              <div className="rounded-2xl bg-white p-4 text-emerald-700 shadow-sm">
+            <label data-press className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-5 text-center hover:border-emerald-400 hover:bg-emerald-50/40">
+              <div className="text-emerald-700">
                 <FileSpreadsheet size={28} />
               </div>
               <span className="sr-only">選擇銀行或信用卡 CSV</span>
@@ -1113,7 +1088,7 @@ export default function TransactionsPage() {
                 href="/transaction-template.csv"
                 download
                 aria-label="下載標準 CSV 範本"
-                className="mt-5 grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
+                className="mt-2 grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
                 onClick={(event) => event.stopPropagation()}
               >
                 <Download size={20} aria-hidden="true" />
@@ -1135,42 +1110,41 @@ export default function TransactionsPage() {
             {inspectMutation.isError && <p className="mt-4 text-center text-sm text-red-600">{(inspectMutation.error as Error).message}</p>}
           </div>
         ) : importResult ? (
-          <div className="py-8 text-center">
-            <div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-              <Check size={30} />
+          <div className="py-4 text-center">
+            <div className="mx-auto grid size-12 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <Check size={24} />
             </div>
-            <h3 className="mt-5 font-display text-xl font-semibold tracking-tight text-slate-800">匯入完成</h3>
-            <p className="mt-2 text-sm text-slate-500">
+            <h3 className="mt-3 font-display text-xl font-semibold tracking-tight text-slate-800">匯入完成</h3>
+            <p className="mt-1 text-sm text-slate-500">
               新增 {String(importResult.imported)} 筆，略過 {String(importResult.duplicates)} 筆重複資料。
             </p>
             {String(importResult.balance_source) === "statement" && (
-              <div className="mx-auto mt-5 max-w-md rounded-2xl bg-emerald-50 px-4 py-3 text-left">
-                <p className="text-sm font-semibold text-emerald-900">
+              <div className="mx-auto mt-3 max-w-md">
+                <p className="text-sm font-semibold text-slate-800">
                   {String(importResult.account_nature) === "liability" ? "信用卡負債已依帳單更新" : "帳戶餘額已依對帳單更新"}
                 </p>
-                <p className="mt-1 text-sm text-emerald-700">
+                <p className="text-sm text-slate-500">
                   {String(importResult.account_name)}目前為 {String(importResult.currency)} {Number(importResult.balance_after || 0).toLocaleString()}。
                 </p>
               </div>
             )}
             {String(importResult.balance_source) === "transactions" && (
-              <div className="mx-auto mt-5 max-w-md rounded-2xl bg-emerald-50 px-4 py-3 text-left">
-                <p className="text-sm font-semibold text-emerald-900">
+              <div className="mx-auto mt-3 max-w-md">
+                <p className="text-sm font-semibold text-slate-800">
                   {String(importResult.account_nature) === "liability" ? "信用卡負債已同步" : "帳戶餘額已同步"}
                 </p>
-                <p className="mt-1 text-sm text-emerald-700">
+                <p className="text-sm text-slate-500">
                   已套用 {String(importResult.balance_applied_transactions)} 筆新明細，目前為 {String(importResult.currency)} {Number(importResult.balance_after || 0).toLocaleString()}。
                 </p>
               </div>
             )}
             {String(importResult.balance_source) === "historical_statement" && (
-              <div className="mx-auto mt-5 max-w-md rounded-2xl bg-slate-100 px-4 py-3 text-left">
-                <p className="text-sm font-semibold text-ink">已保留這份歷史對帳單</p>
-                <p className="mt-1 text-sm text-ink">檔案日期早於現有餘額快照，因此不會覆蓋目前帳戶餘額。</p>
+              <div className="mx-auto mt-3 max-w-md">
+                <p className="text-sm font-semibold text-ink">已保留這份歷史對帳單，目前餘額不變<span className="sr-only">：檔案日期早於現有餘額快照</span></p>
               </div>
             )}
             <Button
-              className="mx-auto mt-6 size-12"
+              className="mx-auto mt-4 size-12"
               icon={<Check size={22} />}
               label="完成"
               onClick={() => {
@@ -1180,38 +1154,13 @@ export default function TransactionsPage() {
             />
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-slate-700">{csvFile?.name}</p>
-                <p className="mt-1 text-xs text-slate-400">{inspection.total_rows} 筆交易 · {inspection.encoding}</p>
-              </div>
+          <div className="space-y-4">
+            <InfoRow title={csvFile?.name} note={`${inspection.total_rows} 筆交易 · ${inspection.encoding}`}>
               <Button variant="ghost" icon={<RefreshCw size={18} />} label="更換檔案" onClick={resetImport} />
-            </div>
-
-            <div className={`rounded-2xl border p-4 ${
-              importMappingReady
-                ? "border-emerald-200 bg-emerald-50/70"
-                : "border-amber-200 bg-amber-50/70"
-            }`}>
-              <div className="flex items-start gap-3">
-                <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${
-                  importMappingReady ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
-                }`}>
-                  <Check size={17} />
-                </span>
-                <div>
-                  <p className={`font-semibold ${importMappingReady ? "text-emerald-900" : "text-amber-900"}`}>
-                    {importMappingReady ? "欄位已自動辨識" : "有欄位無法辨識"}
-                  </p>
-                  <p className={`mt-1 text-sm leading-6 ${importMappingReady ? "text-emerald-700" : "text-amber-700"}`}>
-                    {importMappingReady
-                      ? "日期、摘要與金額都已準備完成，不需要另外設定。"
-                      : "請展開下方的進階欄位設定，補上缺少的欄位。"}
-                  </p>
-                </div>
-              </div>
-            </div>
+            </InfoRow>
+            {!importMappingReady && (
+              <p className="text-sm text-amber-700">有欄位無法辨識，請展開下方的欄位設定補上。</p>
+            )}
 
             <Field label="要匯入哪個帳戶？">
               <Select
@@ -1225,26 +1174,24 @@ export default function TransactionsPage() {
               </Select>
             </Field>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3">
-              <p className="text-sm font-semibold text-ink">
-                {selectedImportAccount?.nature === "liability" ? "信用卡負債會一起更新" : "帳戶餘額會一起更新"}
-              </p>
-              <p className="mt-1 text-sm leading-6 text-ink">
+            <p className="text-xs leading-5 text-slate-500">
+              {selectedImportAccount?.nature === "liability" ? "信用卡負債會一起更新" : "帳戶餘額會一起更新"}
+              <span className="sr-only">
                 {selectedImportAccount?.nature === "liability"
                   ? "刷卡消費會增加信用卡負債，不會直接扣除銀行存款；實際繳卡費時再用帳戶互轉記錄。"
                   : "系統只套用尚未反映過的明細；同一份檔案再次匯入不會重複扣款。若 CSV 有餘額欄位，會以最新檔案餘額為準。"}
-              </p>
-            </div>
+              </span>
+            </p>
 
             <div>
-              <p className="mb-2 text-sm font-semibold text-slate-700">內容預覽</p>
-              <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200">
+              <p className="text-sm font-semibold text-slate-700">內容預覽</p>
+              <div className="divide-y divide-slate-100">
                 {inspection.sample.slice(0, 3).map((row, index) => {
                   const amount = mapping.amount
                     ? row[mapping.amount]
                     : row[mapping.debit] || row[mapping.credit] || "—";
                   return (
-                    <div key={index} className="flex items-center gap-3 px-4 py-3 text-sm">
+                    <div key={index} className="flex items-center gap-3 py-2 text-sm">
                       <span className="shrink-0 text-slate-400">{row[mapping.date] || "—"}</span>
                       <span className="min-w-0 flex-1 truncate font-medium text-slate-700">
                         {row[mapping.description] || "—"}
@@ -1260,15 +1207,15 @@ export default function TransactionsPage() {
             </div>
 
             <details
-              className="group rounded-2xl border border-slate-200 bg-white"
+              className="group border-t border-slate-100"
               open={advancedMappingOpen}
               onToggle={(event) => setAdvancedMappingOpen(event.currentTarget.open)}
             >
-              <summary aria-label="進階欄位設定" className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-slate-600">
+              <summary aria-label="進階欄位設定" className="flex min-h-11 cursor-pointer list-none items-center justify-between text-slate-600">
                 <SlidersHorizontal size={18} aria-hidden="true" />
                 <ChevronDown className="transition group-open:rotate-180" size={17} />
               </summary>
-              <div className="grid gap-4 border-t border-slate-100 p-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3 pb-3">
                 <MappingSelect label="日期欄位 *" value={mapping.date} columns={inspection.columns} onChange={(value) => setMapping({ ...mapping, date: value })} />
                 <MappingSelect label="摘要欄位 *" value={mapping.description} columns={inspection.columns} onChange={(value) => setMapping({ ...mapping, description: value })} />
                 <MappingSelect label="單一金額欄位" value={mapping.amount} columns={inspection.columns} onChange={(value) => setMapping({ ...mapping, amount: value })} />
@@ -1298,25 +1245,21 @@ export default function TransactionsPage() {
         {!suggestions.data?.length ? (
           <EmptyState icon={<Link2 size={24} />} title="目前沒有轉帳建議" description="系統找不到可自動配對的交易，你仍可以在交易類型中手動標記轉帳。" />
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-100">
             {suggestions.data.map((suggestion) => (
-              <Appear motion="row" key={`${suggestion.from.id}-${suggestion.to.id}`} className="rounded-2xl border border-slate-200 p-4">
-                <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-                  {[suggestion.from, suggestion.to].map((item, index) => (
-                    <div key={item.id} className={index ? "sm:text-right" : ""}>
-                      <p className="text-sm font-semibold text-slate-800">{item.account}</p>
-                      <p className="mt-1 text-xs text-slate-400">{item.date} · {item.description}</p>
-                      <p className={`mt-2 text-sm font-bold ${item.amount >= 0 ? "text-emerald-700" : "text-slate-700"}`}>{money(item.amount)}</p>
+              <Appear motion="row" key={`${suggestion.from.id}-${suggestion.to.id}`} className="flex items-center gap-2 py-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {[suggestion.from, suggestion.to].map((item) => (
+                    <div key={item.id} className="flex min-w-0 items-baseline gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-800">{item.account}</p>
+                        <p className="truncate text-xs text-slate-400">{item.date} · {item.description}</p>
+                      </div>
+                      <p className={`shrink-0 text-sm font-bold tabular-nums ${item.amount >= 0 ? "text-emerald-700" : "text-slate-700"}`}>{money(item.amount)}</p>
                     </div>
-                  )).reduce((result: React.ReactNode[], item, index) => {
-                    if (index) result.push(<ArrowRightLeft key="arrow" className="mx-auto text-slate-300" size={20} />);
-                    result.push(item);
-                    return result;
-                  }, [])}
+                  ))}
                 </div>
-                <div className="mt-4 flex justify-end">
-                  <Button variant="secondary" icon={<Check size={19} />} label="確認為轉帳" onClick={() => confirmTransfer.mutate(suggestion)} disabled={confirmTransfer.isPending} />
-                </div>
+                <Button variant="secondary" icon={<Check size={19} />} label="確認為轉帳" onClick={() => confirmTransfer.mutate(suggestion)} disabled={confirmTransfer.isPending} />
               </Appear>
             ))}
           </div>

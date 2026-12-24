@@ -317,7 +317,7 @@ it("records a credit-card payment without requiring a formal bill", async () => 
   await within(card).findByText("待核對欠款");
   await user.click(within(card).getByRole("button", { name: "記錄繳款" }));
   const dialog = screen.getByRole("dialog", { name: "記錄信用卡繳款" });
-  expect(within(dialog).getByText("尚無正式帳單，仍可記錄已支付的金額。")).toBeTruthy();
+  expect(within(dialog).queryByText("正式帳單剩餘")).toBeNull();
   expect((within(dialog).getByRole("spinbutton", { name: "繳款金額（TWD）" }) as HTMLInputElement).value).toBe("14027");
   await user.click(within(dialog).getByRole("button", { name: "儲存繳款" }));
 

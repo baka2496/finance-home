@@ -25,17 +25,17 @@ export default function CategoryIconSettings({ categories }: { categories: Categ
 
   return (
     <Card className="settings-detail-card mt-6 overflow-hidden">
-      <ul className="grid grid-cols-3 gap-2 p-4 sm:grid-cols-5 lg:grid-cols-8">
+      <ul className="grid grid-cols-4 gap-1 p-3 sm:grid-cols-5 lg:grid-cols-8">
         {categories.map((category) => (
           <li key={category.id}>
             <button
               type="button"
               onClick={() => setTarget(category)}
-              className="flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 active:scale-95"
+              className="flex w-full flex-col items-center gap-1.5 rounded-xl px-0.5 py-2 text-xs leading-4 font-medium text-slate-700 transition hover:bg-slate-50 active:scale-95"
               aria-label={`更換「${category.name}」的圖示`}
             >
               <CategoryBadge name={category.name} icon={category.icon} tint={tintFor(category)} />
-              <span className="w-full truncate text-center">{category.name}</span>
+              <span className="w-full text-center">{category.name}</span>
             </button>
           </li>
         ))}

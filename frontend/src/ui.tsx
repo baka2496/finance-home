@@ -38,6 +38,41 @@ export function Card({
   );
 }
 
+/**
+ * One line of a card: what it is, a quiet second line, and its buttons on the same line.
+ * Use it instead of a box inside the card (2026-12-24: "doesn't this look bloated?").
+ */
+export function InfoRow({ title, note, warning = false, children, className }: {
+  title: ReactNode;
+  note?: ReactNode;
+  warning?: boolean;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex min-h-11 min-w-0 items-center gap-3", className)}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-slate-800">{title}</p>
+        {note && <p className={cn("mt-0.5 text-xs leading-4 tabular-nums", warning ? "text-amber-700" : "text-slate-400")}>{note}</p>}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-1.5">{children}</div>}
+    </div>
+  );
+}
+
+/** Name on the left, figure on the right: a list of these replaces a grid of small tiles. */
+export function Fact({ label, note, children }: { label: ReactNode; note?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3 py-2">
+      <dt className="shrink-0 text-xs text-slate-500">{label}</dt>
+      <dd className="min-w-0 text-right text-sm font-semibold tabular-nums text-slate-800">
+        {children}
+        {note && <span className="block text-xs font-normal text-slate-500">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
 const figureIconTones = {
   green: "bg-emerald-50 text-emerald-700",
   red: "bg-red-50 text-red-600",
@@ -82,7 +117,7 @@ export function Figure({
   tone?: "ink" | "positive" | "negative";
   icon?: ReactNode;
   iconTone?: keyof typeof figureIconTones;
-  /** "row" puts the icon beside the number: a short tile for one-column phone layouts. */
+  /** "row" puts everything on one line on phones; inside `figure-list` those lines share one card. */
   layout?: "stack" | "row";
   className?: string;
 }) {
@@ -90,24 +125,25 @@ export function Figure({
   const name = caption ? <><span aria-hidden="true">{caption}</span><span className="sr-only">{label}</span></> : label;
   if (layout === "row" && icon) {
     return (
-      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-soft sm:p-5", className)} data-figure-layout="row">
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
-          <p className={cn("truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
-          {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
+      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-soft sm:items-start sm:p-4", className)} data-figure-layout="row">
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
+        {/* Phones: name, quiet note and number on one line. Wider: three short lines beside the icon. */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:block">
+          <p className="shrink-0 text-[13px] text-slate-500 sm:truncate" data-figure-name>{name}</p>
+          <p className={cn("order-last ml-auto min-w-0 truncate font-display text-lg font-semibold leading-6 tracking-tight tabular-nums sm:ml-0 sm:text-2xl sm:leading-8", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
+          {subtext && <p className="shrink-0 text-xs text-slate-400 sm:truncate">{subtext}</p>}
         </div>
       </div>
     );
   }
   return (
-    <div className={cn("card-surface min-w-0 rounded-2xl bg-white p-4 shadow-soft sm:p-5", className)}>
-      <div className={cn("flex min-w-0 items-center gap-2", icon ? "mb-2" : undefined)}>
-        {icon && <span className={cn("grid size-8 shrink-0 place-items-center rounded-[10px]", figureIconTones[iconTone])}>{icon}</span>}
+    <div className={cn("card-surface flex min-w-0 flex-col justify-center rounded-2xl bg-white px-3.5 py-3 shadow-soft sm:p-4", className)}>
+      <div className="flex min-w-0 items-center gap-2">
+        {icon && <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", figureIconTones[iconTone])}>{icon}</span>}
         <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
       </div>
       <p className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
-      {subtext && <p className="mt-1 truncate text-xs text-slate-400">{subtext}</p>}
+      {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
     </div>
   );
 }
@@ -134,7 +170,7 @@ export function FigureRow({
   className?: string;
 }) {
   return (
-    <section aria-label={label} className={cn("mb-6 grid grid-cols-1 gap-3", className)}>
+    <section aria-label={label} className={cn("mb-4 grid grid-cols-1 gap-3", className)}>
       {children}
     </section>
   );
@@ -766,19 +802,17 @@ export function FormStep({
   tone?: "green" | "blue" | "purple";
 }) {
   return (
-    <section className="min-w-0 max-w-full space-y-3">
-      <div>
-        <p className="sr-only">{title}</p>
-        {description && <p className="sr-only">{description}</p>}
-      </div>
-      {children}
+    <section className="min-w-0 max-w-full">
+      <p className="sr-only">{title}</p>
+      {description && <p className="sr-only">{description}</p>}
+      <div className="space-y-3">{children}</div>
     </section>
   );
 }
 
-/** Optional fields folded behind a "more" (⋯) icon. The title is only read out by screen readers. */
+/** Optional fields folded behind a "more" (⋯) icon; while folded, the ✓ that follows sits on the same line (index.css). The title is only read out by screen readers. */
 export function FormOptions({ title = "其他設定", children }: { title?: string; children: ReactNode }) {
-  return <details className="group min-w-0 border-t border-slate-200 pt-3" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
+  return <details className="form-options group min-w-0 border-t border-slate-200 pt-3" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
     <summary aria-label={title} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
       <span className="sr-only">{title}</span>
       <Ellipsis size={20} aria-hidden="true" className="transition group-open:rotate-90" />
@@ -796,26 +830,6 @@ export function FormActions({ pending = false, disabled = false, label }: {
   </div>;
 }
 
-export function FormContext({
-  label = "目前操作",
-  value,
-  action,
-}: {
-  label?: string;
-  value: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
-      <div>
-        <p className="sr-only">{label}</p>
-        <p className="text-sm font-semibold text-slate-800">{value}</p>
-      </div>
-      {action}
-    </div>
-  );
-}
-
 type DialogProps = {
   open: boolean;
   title: string;
@@ -825,6 +839,8 @@ type DialogProps = {
   size?: "md" | "lg" | "xl";
   /** Keep the title for screen readers only (the content speaks for itself). */
   hideTitle?: boolean;
+  /** A button beside the ✕, so it does not take a row of its own in the form. */
+  action?: ReactNode;
 };
 
 /**
@@ -835,7 +851,7 @@ export function Dialog({ open, ...props }: DialogProps) {
   return open ? createPortal(<DialogPanel {...props} />, document.body) : null;
 }
 
-function DialogPanel({ title, description, children, onClose, size = "md", hideTitle = false }: Omit<DialogProps, "open">) {
+function DialogPanel({ title, description, children, onClose, size = "md", hideTitle = false, action }: Omit<DialogProps, "open">) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -897,14 +913,15 @@ function DialogPanel({ title, description, children, onClose, size = "md", hideT
         tabIndex={-1}
         className={cn("motion-sheet flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-white shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
       >
-        <div className="z-10 flex shrink-0 items-start justify-between border-b border-slate-100 bg-white/95 px-4 py-4 backdrop-blur sm:px-6 sm:py-5">
-          <div>
+        <div className="z-10 flex shrink-0 items-center gap-1 border-b border-slate-100 bg-white/95 px-4 py-2 backdrop-blur sm:px-6 sm:py-3">
+          <div className="mr-auto min-w-0">
             <h2 id={titleId} className={hideTitle ? "sr-only" : "font-display text-xl font-semibold tracking-tight text-ink"}>{title}</h2>
             {description && <p id={descriptionId} className="sr-only">{description}</p>}
           </div>
+          {action}
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             aria-label="關閉"
           >
             <X size={20} />
@@ -932,11 +949,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center px-6 text-center">
-      <div className="mb-4 rounded-2xl bg-accent-soft p-4 text-accent">{icon}</div>
+    <div className="flex min-h-32 flex-col items-center justify-center px-6 py-5 text-center">
+      <div className="rounded-2xl bg-accent-soft p-3 text-accent">{icon}</div>
       <h3 className="sr-only">{title}</h3>
       {description && <p className="sr-only">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

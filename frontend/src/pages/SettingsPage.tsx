@@ -3,14 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
   AlertCircle,
-  CalendarCheck,
   ChevronRight,
-  CreditCard,
   FileLock2,
   PauseCircle,
   ReceiptText,
-  Settings2,
-  Zap,
   Bitcoin,
   BookOpen,
   Check,
@@ -30,7 +26,6 @@ import {
   Moon,
   Pencil,
   RefreshCw,
-  Save,
   ScanFace,
   Search,
   Shapes,
@@ -54,6 +49,7 @@ import {
   cn,
   FormStep,
   Field,
+  InfoRow,
   Input,
   PageHeader,
   Select,
@@ -273,24 +269,24 @@ interface CardCycleAmount {
   transaction_count: number;
 }
 
-interface CreditCardCycle {
-  rule_id: number;
-  rule_name: string;
-  card_account_name: string;
-  currency: string;
-  closing_day?: number | null;
-  cycle_boundary_known: boolean;
-  payment_due_day: number;
-  unbilled: CardCycleAmount;
-  current_bill?: CreditCardBill | null;
-  last_paid_bill?: CreditCardBill | null;
-  next_cycle: CardCycleAmount;
-}
-
 function utcDate(value?: string) {
   if (!value) return null;
   const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Costs are refreshed once a day at most, so two days behind the holdings means it is failing. */
+function costIsOld(item: { last_sync_at?: string | null; last_cost_sync_at?: string | null }) {
+  const cost = utcDate(item.last_cost_sync_at || undefined)?.getTime() || 0;
+  return (utcDate(item.last_sync_at || undefined)?.getTime() || 0) - cost > 2 * 24 * 60 * 60 * 1000;
+}
+
+/** "12/24 22:56": when something last happened. */
+function shortTime(value: Date | string | null | undefined) {
+  const date = typeof value === "string" ? utcDate(value) : value;
+  return date
+    ? date.toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    : "";
 }
 
 export function friendlyExchangeMessage(message?: string) {
@@ -403,17 +399,13 @@ export default function SettingsPage() {
     queryKey: ["credit-card-bills"],
     queryFn: () => api<CreditCardBill[]>("/email/card-bills"),
   });
-  const cardCycles = useQuery({
-    queryKey: ["credit-card-cycles"],
-    queryFn: () => api<CreditCardCycle[]>("/email/card-cycles"),
-  });
   const cardAccounts = (accounts.data || []).filter(
     (account) => account.account_type === "credit_card" && account.nature === "liability",
   );
   const settingsQueries: [string, { isError: boolean; refetch: () => unknown }][] = [
     ["自動分類", rules], ["分類選項", categories], ["交易所連線", binanceConnections],
     ["背景同步", automationStatus], ["帳戶", accounts], ["信用卡規則", emailRules],
-    ["信用卡帳單", cardBills], ["信用卡帳期", cardCycles], ["匯率", fxRates],
+    ["信用卡帳單", cardBills], ["匯率", fxRates],
   ];
   const failedQueries = settingsQueries.filter(([, query]) => query.isError);
   const paymentAccounts = (accounts.data || []).filter((account) => account.nature === "asset");
@@ -795,6 +787,10 @@ export default function SettingsPage() {
     invalidateFinanceData(client, ["gmail-status"]);
   }, [client]);
 
+  const exchangeSettingsButton = (
+    <Button variant={exchangeSettingsOpen ? "secondary" : "ghost"} icon={exchangeSettingsOpen ? <ChevronUp size={19} /> : <KeyRound size={19} />} label={exchangeSettingsOpen ? "收起" : "連接帳戶"} aria-expanded={exchangeSettingsOpen} onClick={() => setExchangeSettingsOpen((value) => !value)} />
+  );
+
   return (
     <>
       <div className="settings-page-header">
@@ -804,7 +800,7 @@ export default function SettingsPage() {
         />
       </div>
 
-      {failedQueries.length > 0 && <div role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
+      {failedQueries.length > 0 && <div role="alert" className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
       {message && (
         <Appear motion="grow" role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
           <span className="flex items-center gap-2">{messageTone === "success" ? <Check size={16} /> : <CircleAlert size={16} />} {message}</span>
@@ -865,7 +861,7 @@ export default function SettingsPage() {
         </MobileSettingsSection>
       )}
 
-      <div className="settings-primary-grid grid gap-6 xl:grid-cols-[1.05fr_.95fr]">
+      <div className="settings-primary-grid grid items-start gap-x-6 xl:grid-cols-[1.05fr_.95fr]">
         <MobileSettingsSection
           id="backup"
           icon={<Database size={18} />}
@@ -873,17 +869,8 @@ export default function SettingsPage() {
           status={lastBackupAt ? "已備份" : "尚未備份"}
         >
         <Card className="settings-detail-card p-6">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-              <div>
-                <Badge tone="green">最重要</Badge>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                  匯出帳戶、交易、投資與分類。還原時會先請你再次確認。
-                </p>
-                <p className="mt-3 text-xs text-slate-400">
-                  上次匯出：{lastBackupAt || "尚未在這台瀏覽器匯出"}
-                </p>
-              </div>
-            <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
+          <p className="sr-only">匯出帳戶、交易、投資與分類；連線密碼不會匯出。</p>
+          <InfoRow title={lastBackupAt ? "上次匯出" : "尚未匯出"} note={lastBackupAt || undefined}>
               <Button icon={<Download size={20} className={backupPending ? "animate-pulse" : ""} />} label={backupPending ? "正在準備備份…" : "匯出備份"} onClick={downloadBackup} disabled={backupPending} />
               <Button
                 variant="secondary"
@@ -904,13 +891,7 @@ export default function SettingsPage() {
                   event.target.value = "";
                 }}
               />
-            </div>
-          </div>
-          <div className="mt-5 grid gap-3 text-xs text-slate-500 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-50 p-3">包含帳戶與餘額</div>
-            <div className="rounded-xl bg-slate-50 p-3">包含交易與分類</div>
-            <div className="rounded-xl bg-slate-50 p-3">連線密碼不會匯出</div>
-          </div>
+          </InfoRow>
           {restore.isError && (
             <p className="mt-4 text-sm text-red-600">
               {friendlySettingsMessage((restore.error as Error).message, "無法還原這份備份，請確認檔案是否由財務居匯出。")}
@@ -922,31 +903,16 @@ export default function SettingsPage() {
         <MobileSettingsSection
           id="market"
           icon={<RefreshCw size={18} />}
-          title="行情與匯率"
+          title="匯率"
           status={fxStatus}
         >
         <Card className="settings-detail-card p-6">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-100 p-4">
-              <p className="text-xs text-slate-400">美股行情</p>
-              <div className="mt-2"><Badge tone="green">自動更新</Badge></div>
-              <p className="mt-2 text-xs leading-5 text-slate-400">主要來源暫時無法使用時會自動切換。</p>
-            </div>
-            <div className="rounded-2xl border border-slate-100 p-4">
-              <p className="text-xs text-slate-400">匯率資料</p>
-              <p className="mt-2 text-sm font-semibold text-slate-800">
-                {usdRate ? `1 美元 = ${usdRate.rate_to_twd.toFixed(3)} 台幣` : fxStatus}
-              </p>
-              {usdRate && (
-                <p className="mt-2 text-xs leading-5 text-slate-400">
-                  {slashDate(usdRate.rate_date)} · {FX_SOURCE_LABELS[usdRate.source] ?? usdRate.source}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <InfoRow
+            title={usdRate ? `1 美元 = ${usdRate.rate_to_twd.toFixed(3)} 台幣` : fxStatus}
+            note={usdRate && `${slashDate(usdRate.rate_date)} · ${FX_SOURCE_LABELS[usdRate.source] ?? usdRate.source}`}
+          >
             <Button variant="secondary" icon={<RefreshCw size={19} className={refreshFx.isPending ? "animate-spin" : ""} />} label="更新匯率" onClick={() => refreshFx.mutate()} disabled={refreshFx.isPending} />
-          </div>
+          </InfoRow>
         </Card>
         </MobileSettingsSection>
       </div>
@@ -959,133 +925,55 @@ export default function SettingsPage() {
         warning={binanceConnections.isError || Boolean(binanceConnections.data?.some((item) => item.connected) && automationSync.needsAttention)}
       >
       <Card className="settings-detail-card mt-6 p-6">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={binanceConnections.data?.some((item) => item.connected) ? "green" : "amber"}>
-                  {binanceConnections.isError ? "無法確認連線狀態" : binanceConnections.isPending ? "載入中" : binanceConnections.data?.some((item) => item.connected) ? "已連接" : "尚未連接"}
-                </Badge>
-                <Badge tone={automationSync.tone}>
-                  {automationSync.label}
-                </Badge>
-              </div>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-                {automationSync.description}
-              </p>
-              <p className="mt-2 text-xs leading-5 text-amber-700">
-                連接時請使用唯讀金鑰，並關閉交易與提領權限。
-              </p>
-            </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            {binanceConnections.data?.some((item) => item.connected) && (
+        <div className="divide-y divide-slate-100">
+          {binanceConnections.data?.filter((item) => item.connected).map((item, index) => (
+            <InfoRow
+              key={item.account_id}
+              className="py-2 first:pt-0 last:pb-0"
+              title={item.account_name}
+              note={<>
+                {item.owner_label} · {item.last_sync_at ? `上次同步 ${shortTime(item.last_sync_at)}` : "尚未同步"}
+                {/* Costs are read less often; only worth a word when they fell behind. */}
+                {item.last_sync_at && costIsOld(item) && <span className="text-amber-700"> · 成本{item.last_cost_sync_at ? `停在 ${shortTime(item.last_cost_sync_at)}` : "尚未更新"}</span>}
+              </>}
+            >
               <Button
                 variant="secondary"
-                icon={<RefreshCw size={19} className={syncBinance.isPending ? "animate-spin" : ""} />}
-                label={blockedConnections.length ? "立即同步（幣安暫時限制請求，請等待系統自動重試）" : "立即同步"}
-                onClick={() => syncBinance.mutate(undefined)}
-                disabled={syncBinance.isPending || blockedConnections.length > 0}
+                icon={<RefreshCw size={18} className={syncBinance.isPending ? "animate-spin" : ""} />}
+                label={(utcDate(item.backoff_until)?.getTime() || 0) > Date.now() ? "立即同步（幣安暫時限制請求，請等待系統自動重試）" : "立即同步"}
+                onClick={() => syncBinance.mutate(item.account_id)}
+                disabled={syncBinance.isPending || (utcDate(item.backoff_until)?.getTime() || 0) > Date.now()}
               />
+              {index === 0 && exchangeSettingsButton}
+              <Button
+                variant="ghost"
+                icon={<Unplug size={18} />}
+                label="停止同步"
+                className="text-red-600 hover:bg-red-50"
+                onClick={() => {
+                  if (window.confirm("停止同步後會保留目前帳戶與持倉資料，確定要停止嗎？")) disconnectBinance.mutate(item.account_id);
+                }}
+                disabled={disconnectBinance.isPending}
+              />
+            </InfoRow>
+          ))}
+          {!binanceConnections.data?.some((item) => item.connected) && (
+            <InfoRow title={binanceConnections.isError ? "無法確認連線狀態" : binanceConnections.isPending ? "載入中" : "尚未連接"}>{exchangeSettingsButton}</InfoRow>
+          )}
+        </div>
+        {binanceConnections.data?.some((item) => item.connected) && (automationSync.needsAttention || automationStatus.data?.last_error || nextRetryAt) && (
+          <div className="mt-2 space-y-1.5 text-xs leading-5 text-amber-700">
+            {automationSync.needsAttention && (
+              <p className="flex flex-wrap items-center gap-2"><Badge tone={automationSync.tone}>{automationSync.label}</Badge>{automationCompletedAt !== null && `最近完成 ${shortTime(new Date(automationCompletedAt))}`}<span className="sr-only">{automationSync.description}</span></p>
             )}
-            <Button variant={exchangeSettingsOpen ? "secondary" : "ghost"} icon={exchangeSettingsOpen ? <ChevronUp size={19} /> : <KeyRound size={19} />} label={exchangeSettingsOpen ? "收起" : "連接帳戶"} aria-expanded={exchangeSettingsOpen} onClick={() => setExchangeSettingsOpen((value) => !value)} />
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm sm:grid-cols-3">
-          <div>
-            <p className="text-xs text-slate-400">自動更新</p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {automationSync.label}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-400">最近完成</p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {automationCompletedAt !== null
-                ? new Date(automationCompletedAt).toLocaleString("zh-TW", { hour12: false })
-                : "尚未執行"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-400">上次結果</p>
-            <p className={cn(
-              "mt-1 font-semibold",
-              automationStatus.data?.last_status === "failed" || automationStatus.data?.last_status === "warning"
-                ? "text-amber-700"
-                : "text-emerald-700",
-            )}>
-              {automationStatus.data?.last_status === "success"
-                ? "更新成功"
-                : automationStatus.data?.last_status === "warning"
-                  ? "部分資料沿用舊值"
-                  : automationStatus.data?.last_status === "failed"
-                    ? "更新失敗"
-                    : automationStatus.data?.last_status === "running"
-                      ? "執行中"
-                      : "等待第一次執行"}
-            </p>
-          </div>
-          {automationStatus.data?.last_error && (
-            <p className="text-xs leading-5 text-amber-700 sm:col-span-3">
-              {friendlyExchangeMessage(automationStatus.data.last_error)}
-            </p>
-          )}
-          {nextRetryAt && (
-            <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800 sm:col-span-3">
-              為避免再次被限制，手動同步已暫停；預計 {nextRetryAt.toLocaleString("zh-TW", { hour12: false })} 後由系統自動重試。
-            </p>
-          )}
-        </div>
-
-        {binanceConnections.data?.some((item) => item.connected) && (
-          <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {binanceConnections.data.filter((item) => item.connected).map((item) => (
-              <div key={item.account_id} className="rounded-2xl border border-slate-100 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-slate-800">{item.account_name}</p>
-                    <p className="mt-1 text-xs text-slate-400">所有人：{item.owner_label}</p>
-                  </div>
-                  <Badge tone="green">自動同步</Badge>
-                </div>
-                <p className="mt-3 text-xs text-slate-500">
-                  上次同步：{item.last_sync_at
-                    ? new Date(`${item.last_sync_at}Z`).toLocaleString("zh-TW", { hour12: false })
-                    : "尚未同步"}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  成本更新：{item.last_cost_sync_at
-                    ? new Date(`${item.last_cost_sync_at}Z`).toLocaleString("zh-TW", { hour12: false })
-                    : "尚未更新"}
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Button
-                    variant="secondary"
-                    icon={<RefreshCw size={18} />}
-                    label="同步"
-                    onClick={() => syncBinance.mutate(item.account_id)}
-                    disabled={syncBinance.isPending || Boolean(utcDate(item.backoff_until) && (utcDate(item.backoff_until)?.getTime() || 0) > Date.now())}
-                  />
-                  <Button
-                    variant="ghost"
-                    icon={<Unplug size={18} />}
-                    label="停止同步"
-                    className="text-red-600 hover:bg-red-50"
-                    onClick={() => {
-                      if (window.confirm("停止同步後會保留目前帳戶與持倉資料，確定要停止嗎？")) {
-                        disconnectBinance.mutate(item.account_id);
-                      }
-                    }}
-                    disabled={disconnectBinance.isPending}
-                  />
-                </div>
-              </div>
-            ))}
+            {automationStatus.data?.last_error && <p>{friendlyExchangeMessage(automationStatus.data.last_error)}</p>}
+            {nextRetryAt && <p>幣安暫時限制請求，{shortTime(nextRetryAt)} 後自動重試</p>}
           </div>
         )}
 
         {exchangeSettingsOpen && (
-          <Appear motion="grow" className="mt-5">
-          <form className="space-y-4" onSubmit={submitBinance}>
+          <Appear motion="grow" className="mt-3">
+          <form className="space-y-3" onSubmit={submitBinance}>
             <div className="grid gap-3 lg:grid-cols-3">
               <FormStep number={1} title="同步到哪個帳戶？">
                 <Select name="account_id" required>
@@ -1104,7 +992,8 @@ export default function SettingsPage() {
                 <Input name="api_secret" type="password" autoComplete="off" placeholder="從幣安複製安全密鑰" required />
               </FormStep>
             </div>
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs leading-5 text-amber-700">只用唯讀金鑰，並關閉交易與提領權限。</p>
               <Button type="submit" icon={<Check size={22} />} className="size-12" busy={connectBinance.isPending} label={connectBinance.isPending ? "驗證並同步中…" : "安全連接並同步"} disabled={connectBinance.isPending || !binanceConnections.data?.length} />
             </div>
             {connectBinance.isError && (
@@ -1115,9 +1004,6 @@ export default function SettingsPage() {
             {!binanceConnections.data?.length && (
               <p className="text-sm text-amber-700">請先到帳戶頁新增「加密貨幣交易所」帳戶。</p>
             )}
-            <p className="text-xs leading-5 text-slate-400">
-              系統會根據可讀取的成交紀錄估算平均成本；資料不足時會標示「成本待確認」。
-            </p>
           </form>
           </Appear>
         )}
@@ -1132,26 +1018,18 @@ export default function SettingsPage() {
         warning={gmail.isError || Boolean(gmail.data?.reconnect_required || gmail.data?.paused_rules || gmail.data?.issues?.length || (gmail.data?.connected && automationSync.needsAttention))}
       >
       <Card className="settings-detail-card mt-6 p-6">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={gmail.data?.connected ? "green" : "amber"}>
-                  {gmail.isError ? "無法確認連線狀態" : gmail.isPending ? "載入中" : gmail.data?.reconnect_required ? "授權已到期" : gmail.data?.connected ? "已連接" : "尚未連接 Gmail"}
-                </Badge>
-                {gmail.data?.connected && <Badge tone={automationSync.tone}>{automationSync.label}</Badge>}
-              </div>
-              <p className="mt-1 truncate text-sm text-slate-500">
-                {gmail.data?.reconnect_required
-                  ? `${gmail.data.email || "Gmail"} 需要重新授權`
-                  : gmail.data?.connected
-                    ? gmail.data.email || "Gmail"
-                    : "連接 Gmail 後自動辨識信用卡消費與帳單"}
-              </p>
-              <p className="mt-1 text-xs leading-5 text-slate-400">
-                唯讀取信；到期只在財務居記帳，不會向銀行發動付款。
-              </p>
-            </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+        <InfoRow
+          title={gmail.isError ? "無法確認連線狀態" : gmail.isPending ? "載入中" : gmail.data?.connected || gmail.data?.reconnect_required ? gmail.data.email || "Gmail" : "尚未連接 Gmail"}
+          note={gmail.data?.reconnect_required
+            ? "授權已到期，重新連接後會自動補抓漏掉的郵件"
+            : gmail.data?.connected
+              ? [
+                gmail.data.last_sync_at ? `上次同步 ${shortTime(gmail.data.last_sync_at)}` : "尚未同步",
+                gmail.data.latest_transaction_date && `最新消費 ${slashDate(gmail.data.latest_transaction_date.slice(5)).replace(/^0/, "").replace("/0", "/")}`,
+              ].filter(Boolean).join(" · ")
+              : undefined}
+          warning={gmail.data?.reconnect_required}
+        >
             {gmail.data?.connected && !gmail.data.reconnect_required ? (
               <>
                 <Button
@@ -1186,75 +1064,41 @@ export default function SettingsPage() {
                 disabled={authorizeGmail.isPending || !gmail.data?.configured}
               />
             )}
-          </div>
-        </div>
+            {gmail.data?.connected && (
+              <Button
+                variant="ghost"
+                icon={<Unplug size={18} />}
+                label="停止 Gmail 連接"
+                className="text-red-600 hover:bg-red-50"
+                onClick={() => {
+                  if (window.confirm("停止 Gmail 連接嗎？既有交易、自動分類與帳單會保留。")) disconnectGmail.mutate();
+                }}
+                disabled={disconnectGmail.isPending}
+              />
+            )}
+        </InfoRow>
 
-        {gmail.isError && <div role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700"><span className="flex items-center gap-2"><AlertCircle size={18} aria-label="無法確認 Gmail 狀態，請重新載入。" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => gmail.refetch()} /></span></div>}
+        {gmail.isError && <div role="alert" className="mt-2 flex items-center gap-2 text-sm text-red-700"><AlertCircle size={18} aria-label="無法確認 Gmail 狀態，請重新載入。" /><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => gmail.refetch()} /></div>}
         {!gmail.isLoading && !gmail.isError && !gmail.data?.configured && (
-          <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
-            目前無法連接 Gmail，請稍後再試。
-          </p>
+          <p className="mt-2 text-xs text-amber-700">目前無法連接 Gmail，請稍後再試。</p>
         )}
-
-        {gmail.data?.reconnect_required && (
-          <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
-            Google 授權已到期。重新連接後，系統會自動補抓漏掉的信用卡郵件，不會重複建立既有交易。
-          </p>
+        {emailBusy && <p role="status" aria-live="polite" className="mt-2 text-xs text-slate-500">正在讀取郵件… {syncSeconds} 秒</p>}
+        {gmail.data?.connected && automationSync.needsAttention && (
+          <p className="mt-2 text-xs text-amber-700"><Badge tone={automationSync.tone}>{automationSync.label}</Badge><span className="sr-only">{automationSync.description}</span></p>
         )}
-
-        {gmail.data?.connected && (automationSync.needsAttention || automationStatus.data?.enabled === false) && (
-          <p className="mt-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
-            {automationSync.description}
-          </p>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-sm">
-          {emailBusy && <p role="status" aria-live="polite" className="w-full rounded-xl bg-slate-100 p-3 text-sm text-slate-700">正在讀取郵件並整理記錄，已等待 {syncSeconds} 秒。完成後會顯示新增與待處理筆數；請勿重複送出。</p>}
-          <p className="w-full text-slate-600">最新匯入消費：<strong>{gmail.data?.latest_transaction_date || "尚無郵件匯入交易"}</strong></p>
-          <p className="text-slate-500">
-            最近同步 <span className="ml-1 font-semibold text-slate-800">
-              {gmail.data?.last_sync_at
-                ? new Date(`${gmail.data.last_sync_at}Z`).toLocaleString("zh-TW", { hour12: false })
-                : "尚未執行"}
-            </span>
-          </p>
-          <p className="text-slate-500"><span className="font-semibold text-slate-800">{gmail.data?.active_rules || 0}</span> 張卡</p>
-          <p className="text-slate-500"><span className="font-semibold text-slate-800">{gmail.data?.pending_bills || 0}</span> 份待處理帳單</p>
-          {gmail.data?.last_result && (
-            <p className="w-full border-t border-slate-200 pt-2 text-xs text-slate-500">
-              最近結果：新增 <span className="font-semibold text-slate-800">{gmail.data.last_result.transactions_imported}</span> 筆消費
-              {gmail.data.last_result.bills_found ? `，更新 ${gmail.data.last_result.bills_found} 份帳單` : ""}
-              {gmail.data.last_result.errors.length ? `；${gmail.data.last_result.errors.length} 封需要處理` : gmail.data.last_result.transactions_imported ? "，已完成" : gmail.data.last_result.already_processed ? "，其他郵件已匯入，沒有重複新增" : "，本次沒有辨識到新消費"}。
-            </p>
-          )}
-          {gmail.data?.last_error && (
-            <p className="w-full text-xs leading-5 text-amber-700">
-              {gmail.data.reconnect_required ? "需要重新連接 Gmail 才能繼續同步。" : "最近一次同步遇到問題，系統會在下次更新時自動重試。"}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link aria-label="查看匯入交易" className="grid size-10 place-items-center rounded-full border border-slate-200 text-forest" to={`/transactions?month=${gmail.data?.latest_transaction_date?.slice(0, 7) || "all"}&search=&account=&unclassified=0&page=1`}><ReceiptText size={18} aria-hidden="true" /></Link>
-          {!!gmail.data?.paused_rules && <Link aria-label={`${gmail.data.paused_rules} 張卡因帳戶封存而暫停，前往恢復`} className="flex h-10 items-center gap-1.5 rounded-full bg-amber-50 px-3 text-sm tabular-nums text-amber-800" to="/accounts"><PauseCircle size={17} aria-hidden="true" />{gmail.data.paused_rules}</Link>}
-        </div>
-        {!!gmail.data?.issues?.length && <details className="mt-4 rounded-xl border border-amber-200 p-3">
-          <summary aria-label={`需要處理的郵件（${gmail.data.issues.length}，最多顯示最近 20 封）`} className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-amber-800"><AlertCircle size={18} aria-hidden="true" /><Mail size={17} aria-hidden="true" />{gmail.data.issues.length}</summary>
-          <div className="mt-3 space-y-3">{gmail.data.issues.map((issue) => <div key={issue.id} className="rounded-xl bg-amber-50 p-3 text-sm">
-            <p className="break-words font-semibold">{issue.subject}</p><p className="mt-1 text-xs text-slate-500">{issue.message_date?.slice(0, 10)} · {issue.reason}</p>
-            {issue.action === "password" ? <Button variant="ghost" icon={<KeyRound size={18} />} label="補上帳單密碼" onClick={() => { const rule = emailRules.data?.find((item) => item.id === issue.rule_id); if (rule) startEditingEmailRule(rule); }} /> : <Button variant="ghost" icon={<RefreshCw size={18} />} label="重新同步" disabled={syncGmail.isPending} onClick={() => syncGmail.mutate()} />}
-          </div>)}</div>
+        {gmail.data?.last_error && !gmail.data.reconnect_required && <p className="mt-2 text-xs leading-5 text-amber-700">最近一次同步遇到問題，下次更新時會自動重試。</p>}
+        {!!gmail.data?.issues?.length && <details className="group mt-2 border-t border-slate-100">
+          <summary aria-label={`需要處理的郵件（${gmail.data.issues.length}，最多顯示最近 20 封）`} className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-amber-800"><AlertCircle size={18} aria-hidden="true" /><Mail size={17} aria-hidden="true" />{gmail.data.issues.length}<ChevronDown size={16} aria-hidden="true" className="ml-auto text-slate-400 transition group-open:rotate-180" /></summary>
+          <div className="divide-y divide-slate-100 pb-2">{gmail.data.issues.map((issue) => (
+            <InfoRow key={issue.id} className="py-1.5" title={issue.subject} note={[issue.message_date?.slice(0, 10), issue.reason].filter(Boolean).join(" · ")}>
+              {issue.action === "password" ? <Button variant="ghost" icon={<KeyRound size={18} />} label="補上帳單密碼" onClick={() => { const rule = emailRules.data?.find((item) => item.id === issue.rule_id); if (rule) startEditingEmailRule(rule); }} /> : <Button variant="ghost" icon={<RefreshCw size={18} />} label="重新同步" disabled={syncGmail.isPending} onClick={() => syncGmail.mutate()} />}
+            </InfoRow>
+          ))}</div>
         </details>}
 
         {gmail.data?.connected && emailSettingsOpen && !editingEmailRule && !manualEmailSetupOpen && (
-          <Appear motion="grow" className="mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-100 to-emerald-50 p-5">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-              <div>
-                <p className="font-bold text-slate-800">上傳郵件截圖，快速建立信用卡</p>
-                <p className="mt-1 text-sm leading-6 text-slate-500">
-                  截圖只在這台裝置辨識文字，不會上傳圖片；辨識完成後確認一次即可建立帳戶並開始自動記帳。
-                </p>
-              </div>
+          <Appear motion="grow" className="mt-2 border-t border-slate-100 pt-2">
+            <InfoRow className="py-1" title="用郵件截圖新增"><span className="sr-only">截圖只在這台裝置辨識文字，不會上傳圖片。</span>
               <input
                 ref={emailScreenshotInput}
                 type="file"
@@ -1272,10 +1116,10 @@ export default function SettingsPage() {
                 onClick={() => emailScreenshotInput.current?.click()}
                 disabled={emailScreenshotBusy || quickSetupGmailCard.isPending}
               />
-            </div>
+            </InfoRow>
 
             {emailScreenshotBusy && (
-              <div className="mt-4 rounded-xl bg-white/80 p-4">
+              <div className="py-2">
                 <div className="flex items-center justify-between gap-3 text-sm text-slate-600">
                   <span>{emailScreenshotName || "郵件截圖"}</span>
                   <span className="font-semibold text-ink">{emailScreenshotProgress}%</span>
@@ -1283,12 +1127,11 @@ export default function SettingsPage() {
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
                   <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${emailScreenshotProgress}%` }} />
                 </div>
-                <p className="mt-2 text-xs text-slate-400">第一次使用需要下載繁體中文字庫，之後會使用瀏覽器快取。</p>
               </div>
             )}
 
             {!emailScreenshotBusy && emailScreenshotAnalysis && (
-              <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+              <div className="grid gap-3 py-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-slate-700">辨識到哪張信用卡？</span>
                   <Select
@@ -1317,7 +1160,6 @@ export default function SettingsPage() {
                       <option key={account.id} value={account.id}>{account.name}（{account.owner_label}）</option>
                     ))}
                   </Select>
-                  <span className="mt-2 block text-xs text-slate-400">信用卡負債帳戶會自動建立，不用先去帳戶頁。</span>
                 </label>
                 <Button
                   type="button"
@@ -1335,14 +1177,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-              <span className="h-px flex-1 bg-white" />或<span className="h-px flex-1 bg-white" />
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-sm font-semibold text-slate-700">直接從已連接的 Gmail 尋找</p>
-              </div>
+            <InfoRow className="py-1" title="從 Gmail 尋找">
               <Button
                 type="button"
                 variant="secondary"
@@ -1351,18 +1186,10 @@ export default function SettingsPage() {
                 onClick={() => discoverGmailCards.mutate()}
                 disabled={discoverGmailCards.isPending}
               />
-            </div>
-
-            {discoverGmailCards.isPending && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                {["檢查銀行寄件者", "比對信用卡郵件", "準備自動設定"].map((label) => (
-                  <div key={label} className="animate-pulse rounded-xl bg-white/80 px-4 py-3 text-sm text-slate-500">{label}…</div>
-                ))}
-              </div>
-            )}
+            </InfoRow>
 
             {!discoverGmailCards.isPending && gmailCandidates.length > 0 && !emailScreenshotAnalysis && (
-              <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
+              <div className="grid gap-3 py-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-slate-700">偵測到的信用卡</span>
                   <Select value={selectedGmailCandidate} onChange={(event) => setSelectedGmailCandidate(event.target.value)}>
@@ -1399,19 +1226,17 @@ export default function SettingsPage() {
             )}
 
             {!discoverGmailCards.isPending && discoverGmailCards.isSuccess && !gmailCandidates.length && (
-              <p className="mt-4 rounded-xl bg-white/80 px-4 py-3 text-sm text-amber-700">
-                尚未找到信用卡通知，可以改用上方的郵件截圖建立。
-              </p>
+              <p className="text-xs text-amber-700">沒有找到信用卡通知，可以改用郵件截圖。</p>
             )}
           </Appear>
         )}
 
         {gmail.data?.connected && emailSettingsOpen && (editingEmailRule || manualEmailSetupOpen) && (
-          <Appear motion="grow" key={editingEmailRule?.id || "new-email-rule"} className="mt-5">
+          <Appear motion="grow" key={editingEmailRule?.id || "new-email-rule"} className="mt-2 border-t border-slate-100 pt-2">
           <form className="space-y-4" onSubmit={submitEmailRule}>
             {editingEmailRule && (
-              <div className="flex items-center justify-between rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
-                <span>正在編輯「{editingEmailRule.name}」</span>
+              <div className="flex items-center justify-between text-sm font-semibold text-slate-800">
+                <span>編輯「{editingEmailRule.name}」</span>
                 <button
                   type="button"
                   aria-label="取消"
@@ -1436,7 +1261,6 @@ export default function SettingsPage() {
                       <option key={account.id} value={account.id}>{account.name}（{account.owner_label}）</option>
                     ))}
                   </Select>
-                  <p className="text-xs leading-5 text-slate-400">郵件來源與辨識方式會沿用目前設定，不需要另外調整。</p>
                 </div>
               </FormStep>
               <FormStep number={2} title="繳款設定" tone="blue">
@@ -1449,8 +1273,7 @@ export default function SettingsPage() {
                   </Select>
                   <div className="grid grid-cols-2 gap-3">
                   <Field label="每月結帳日">
-                    <Input name="closing_day" type="number" min={1} max={31} defaultValue={editingEmailRule?.closing_day || ""} placeholder="依帳單設定" />
-                    <p className="mt-1 text-xs leading-5 text-slate-400">可留白；系統只從正式帳單確認，不會拿繳款日代替。</p>
+                    <Input name="closing_day" type="number" min={1} max={31} defaultValue={editingEmailRule?.closing_day || ""} placeholder="可留白" />
                   </Field>
                   <Field label="每月繳款日">
                   <Input
@@ -1463,12 +1286,12 @@ export default function SettingsPage() {
                   />
                   </Field>
                   </div>
-                  <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
-                    <input name="auto_pay" type="checkbox" defaultChecked={editingEmailRule?.auto_pay ?? true} className="mt-1" />
-                    <span>到繳款日自動在財務居記錄扣款；餘額不足或金額不合理時先暫停並提醒。</span>
+                  <label className="flex items-center gap-3 text-sm text-slate-600">
+                    <input name="auto_pay" type="checkbox" defaultChecked={editingEmailRule?.auto_pay ?? true} />
+                    <span>繳款日自動記錄扣款</span>
                   </label>
-                  <details className="rounded-xl border border-slate-100 px-3 py-2">
-                    <summary aria-label="電子帳單需要密碼？" className="flex cursor-pointer list-none items-center gap-1 text-slate-500"><FileLock2 size={18} aria-hidden="true" /></summary>
+                  <details>
+                    <summary aria-label="電子帳單需要密碼？" className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-slate-500"><FileLock2 size={18} aria-hidden="true" /></summary>
                     <Input name="statement_password" type="password" autoComplete="off" className="mt-3" placeholder="輸入電子帳單 PDF 密碼" />
                   </details>
                 </div>
@@ -1485,109 +1308,46 @@ export default function SettingsPage() {
         )}
 
         {emailRules.data?.some((rule) => rule.active) && (
-          <div className="mt-4 space-y-2">
+          <div className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
             {emailRules.data.filter((rule) => rule.active).map((rule) => (
-              <details key={rule.id} className="group rounded-xl border border-slate-100 px-4 py-3">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-slate-800">{rule.name}</p>
-                    <p className="mt-1 truncate text-xs text-slate-400">
-                      {rule.payment_account_name}<span className="sr-only">扣款 · 每月</span> · {rule.payment_due_day || 23}<span className="sr-only"> 日</span>
-                    </p>
-                  </div>
-                  <span className="flex shrink-0 items-center gap-2">
-                    <Badge tone={rule.paused_reason ? "amber" : rule.auto_pay ? "green" : "slate"}>{rule.paused_reason ? <PauseCircle size={14} aria-label="已暫停" /> : rule.auto_pay ? <Zap size={14} aria-label="自動記帳" /> : <Download size={14} aria-label="只匯入" />}</Badge>
-                    <ChevronDown size={16} className="text-slate-400 transition group-open:rotate-180" />
-                  </span>
-                </summary>
-                <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  {rule.paused_reason && <p className="mb-2 text-amber-700">{rule.paused_reason}。<Link to="/accounts" aria-label="前往帳戶" className="ml-1 inline-grid size-8 place-items-center rounded-full align-middle hover:bg-amber-50"><ChevronRight size={17} aria-hidden="true" /></Link></p>}
-                  <p>{rule.closing_day ? `每月 ${rule.closing_day} 日結帳` : "結帳日未知；不會以繳款日推算，收到正式帳單後再確認"}</p>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="secondary" icon={<Pencil size={18} />} label={`編輯設定 ${rule.name || ""}`.trim()} onClick={() => startEditingEmailRule(rule)} />
-                  <Button
-                    variant="ghost"
-                    icon={<Unplug size={18} />}
-                    label={`停止自動記帳 ${rule.name}`}
-                    className="text-red-600 hover:bg-red-50"
-                    onClick={() => {
-                      if (window.confirm(`停止「${rule.name}」的郵件同步嗎？既有資料會保留。`)) {
-                        deactivateEmailRule.mutate(rule.id);
-                      }
-                    }}
-                  />
-                </div>
-              </details>
+              <InfoRow
+                key={rule.id}
+                className="py-1.5"
+                title={<>{rule.name}{rule.paused_reason ? <PauseCircle size={14} aria-label="已暫停" className="ml-1.5 inline text-amber-700" /> : !rule.auto_pay && <Download size={14} aria-label="只匯入" className="ml-1.5 inline text-slate-500" />}</>}
+                note={rule.paused_reason || `${rule.closing_day ? `${rule.closing_day} 日結帳` : "結帳日未確認"} · ${rule.payment_due_day || 23} 日繳款 · ${rule.payment_account_name}`}
+                warning={Boolean(rule.paused_reason)}
+              >
+                {rule.paused_reason && <Link to="/accounts" aria-label="前往帳戶" className="grid size-10 place-items-center rounded-full text-amber-700 hover:bg-amber-50"><ChevronRight size={18} aria-hidden="true" /></Link>}
+                <Button variant="ghost" icon={<Pencil size={18} />} label={`編輯設定 ${rule.name || ""}`.trim()} onClick={() => startEditingEmailRule(rule)} />
+                <Button
+                  variant="ghost"
+                  icon={<Unplug size={18} />}
+                  label={`停止自動記帳 ${rule.name}`}
+                  className="text-red-600 hover:bg-red-50"
+                  onClick={() => {
+                    if (window.confirm(`停止「${rule.name}」的郵件同步嗎？既有資料會保留。`)) deactivateEmailRule.mutate(rule.id);
+                  }}
+                />
+              </InfoRow>
             ))}
           </div>
         )}
 
-        {cardCycles.data?.length ? (
-          <details className="group mt-4 rounded-xl border border-slate-100">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
-              <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <CalendarCheck size={18} aria-hidden="true" />
-                <span className="sr-only">帳期與繳款：</span><CreditCard size={16} aria-hidden="true" className="text-slate-400" />{cardCycles.data.length}<span className="sr-only"> 張信用卡 · 點擊查看未出帳與繳款紀錄</span>
-              </span>
-              <ChevronDown size={16} className="shrink-0 text-slate-400 transition group-open:rotate-180" />
-            </summary>
-            <div className="space-y-3 border-t border-slate-100 p-4">
-            {cardCycles.data.map((cycle) => {
-              const money = (amount: number) => `${cycle.currency} ${amount.toLocaleString("zh-TW")}`;
-              return (
-                <div key={cycle.rule_id} className="rounded-2xl border border-slate-100 p-4">
-                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="font-semibold text-slate-800">{cycle.rule_name}</p>
-                    <p className="text-xs text-slate-400">
-                      {cycle.cycle_boundary_known ? `每月 ${cycle.closing_day} 日結帳` : "結帳日未知（不以繳款日推算）"} · 每月 {cycle.payment_due_day || 23} 日繳款
-                    </p>
-                  </div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <p className="text-xs text-slate-400">未出帳消費</p>
-                      <p className="mt-1 font-semibold text-slate-800">{money(cycle.unbilled.amount)}</p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {cycle.unbilled.transaction_count} 筆
-                        {!cycle.cycle_boundary_known && (cycle.current_bill
-                          ? " · 僅統計帳單寄達後可確認的消費"
-                          : " · 尚未取得正式帳期，此金額不是應繳金額")}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-slate-100 p-3">
-                      <p className="text-xs text-slate-500">本期帳單（正式金額）</p>
-                      <p className="mt-1 font-semibold text-ink">{cycle.current_bill ? money(cycle.current_bill.amount_due) : "尚未出帳"}</p>
-                      <p className="mt-1 text-xs text-slate-500">{cycle.current_bill ? `繳款日 ${cycle.current_bill.due_date}` : "等待電子帳單"}</p>
-                    </div>
-                    <div className="rounded-xl bg-emerald-50 p-3">
-                      <p className="text-xs text-emerald-600">已記錄繳款</p>
-                      <p className="mt-1 font-semibold text-emerald-900">{cycle.last_paid_bill ? money(cycle.last_paid_bill.amount_due) : "尚無紀錄"}</p>
-                      <p className="mt-1 text-xs text-emerald-600">{cycle.last_paid_bill ? cycle.last_paid_bill.due_date : "—"}</p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            </div>
-          </details>
-        ) : null}
-
         {cardBills.data?.length ? (
-          <details className="group mt-3 overflow-hidden rounded-xl border border-slate-100">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-700">
+          <details className="group border-t border-slate-100">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-slate-700">
               <span className="flex items-center gap-2"><ReceiptText size={18} aria-hidden="true" /><span className="sr-only">最近信用卡帳單</span>{cardBills.data.length}</span>
               <ChevronDown size={16} className="shrink-0 text-slate-400 transition group-open:rotate-180" />
             </summary>
             <div className="divide-y divide-slate-100 border-t border-slate-100">
               {cardBills.data.slice(0, 6).map((bill) => (
-                <div key={bill.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">{bill.rule_name} · {bill.currency} {bill.amount_due.toLocaleString()}</p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      {bill.period_start && bill.period_end ? `帳期 ${bill.period_start}～${bill.period_end} · ` : ""}繳款日 {bill.due_date} · {bill.payment_account_name}
-                    </p>
-                    {bill.last_error && <p className="mt-1 text-xs text-amber-700">這份帳單尚未完成辨識，系統稍後會自動重試。</p>}
-                  </div>
+                <InfoRow
+                  key={bill.id}
+                  className="py-1.5"
+                  title={`${bill.rule_name} · ${bill.currency} ${bill.amount_due.toLocaleString()}`}
+                  note={bill.last_error ? "還沒辨識完成，稍後會自動重試" : `繳款日 ${bill.due_date} · ${bill.payment_account_name}`}
+                  warning={Boolean(bill.last_error)}
+                >
                   <Badge tone={bill.status === "paid" ? "green" : bill.status === "pending" ? "blue" : bill.status === "duplicate" ? "slate" : "amber"}>
                     {bill.status === "paid"
                       ? "已記錄扣款"
@@ -1599,36 +1359,16 @@ export default function SettingsPage() {
                             ? "已合併"
                             : "需要確認"}
                   </Badge>
-                </div>
+                </InfoRow>
               ))}
             </div>
           </details>
         ) : null}
 
-        {gmail.data?.connected && (
-          <details className="group mt-3 rounded-xl border border-transparent px-2 py-1">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-slate-400">
-              <Settings2 size={17} aria-label="其他連線設定" />
-              <ChevronDown size={15} className="transition group-open:rotate-180" />
-            </summary>
-            <div className="mt-2 flex justify-end border-t border-slate-100 pt-2">
-              <Button
-                variant="ghost"
-                icon={<Unplug size={19} />}
-                label="停止 Gmail 連接"
-                className="text-red-600 hover:bg-red-50"
-                onClick={() => {
-                  if (window.confirm("停止 Gmail 連接嗎？既有交易、自動分類與帳單會保留。")) disconnectGmail.mutate();
-                }}
-                disabled={disconnectGmail.isPending}
-              />
-            </div>
-          </details>
-        )}
       </Card>
       </MobileSettingsSection>
 
-      <p className="sr-only">其他設定</p><div className="mt-6 md:hidden" aria-hidden="true" />
+      <p className="sr-only">其他設定</p>
 
       <MobileSettingsSection
         id="categories"
@@ -1637,39 +1377,33 @@ export default function SettingsPage() {
         status={rules.isError ? "載入失敗" : rules.isPending ? "載入中" : `${rules.data?.filter((rule) => !rule.is_default).length || 0} 項`}
       >
       <Card className="settings-detail-card mt-6 overflow-hidden">
-        <div className="border-b border-slate-100 px-6 py-5">
-          <Badge>{rules.data?.filter((rule) => !rule.is_default).length || 0} 項我的自動分類</Badge>
-          <p className="mt-2 text-xs text-slate-400">輸入常見店名，下次出現時會自動分類；內建規則會在背景運作。</p>
-          <form className="mt-5 space-y-4" onSubmit={submitRule}>
-            <div className="grid gap-3 lg:grid-cols-3">
-              <Field label="店家關鍵字">
-                <Input value={ruleKeyword} onChange={(event) => setRuleKeyword(event.target.value)} placeholder="例如：星巴克" required />
-              </Field>
-              <Field label="分類">
-                <Select value={ruleCategoryId} onChange={(event) => setRuleCategoryId(event.target.value)} required>
-                  <option value="">選擇分類</option>
-                  {categories.data?.filter((category) => category.kind === ruleTransactionKind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-                </Select>
-              </Field>
-              <Field label="交易類型">
-                <Select value={ruleTransactionKind} onChange={(event) => { setRuleTransactionKind(event.target.value); setRuleCategoryId(""); }}>
+        <div className="px-6 py-5">
+          <form className="space-y-2.5" onSubmit={submitRule}>
+            <Input value={ruleKeyword} onChange={(event) => setRuleKeyword(event.target.value)} aria-label="店家關鍵字" placeholder="店名，例如：星巴克" required />
+            <div className="flex items-center gap-2">
+              <div className="w-24 shrink-0">
+                <Select value={ruleTransactionKind} onChange={(event) => { setRuleTransactionKind(event.target.value); setRuleCategoryId(""); }} aria-label="交易類型">
                   <option value="expense">支出</option>
                   <option value="income">收入</option>
                 </Select>
-              </Field>
+              </div>
+              <div className="min-w-0 flex-1">
+                <Select value={ruleCategoryId} onChange={(event) => setRuleCategoryId(event.target.value)} aria-label="分類" required>
+                  <option value="">選擇分類</option>
+                  {categories.data?.filter((category) => category.kind === ruleTransactionKind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                </Select>
+              </div>
+              {editingRuleId && <Button type="button" variant="ghost" icon={<X size={19} />} label="取消修改" onClick={resetRuleForm} />}
+              <Button type="submit" icon={editingRuleId ? <Check size={20} /> : <Plus size={20} />} busy={saveRule.isPending} label={editingRuleId ? "儲存修改" : "新增自動分類"} disabled={saveRule.isPending || !ruleKeyword.trim() || !ruleCategoryId} />
             </div>
             {saveRule.isError && (
               <p className="text-sm text-red-600">
                 {friendlySettingsMessage((saveRule.error as Error).message, "目前無法儲存自動分類，請稍後再試。")}
               </p>
             )}
-            <div className="flex justify-end gap-2">
-              {editingRuleId && <Button type="button" variant="ghost" icon={<X size={19} />} label="取消修改" onClick={resetRuleForm} />}
-              <Button type="submit" icon={editingRuleId ? <Check size={22} /> : <Plus size={22} />} className="size-12" busy={saveRule.isPending} label={editingRuleId ? "儲存修改" : "新增自動分類"} disabled={saveRule.isPending || !ruleKeyword.trim() || !ruleCategoryId} />
-            </div>
           </form>
         </div>
-        <div className="grid gap-3 border-b border-slate-100 px-6 py-4 md:grid-cols-[1fr_160px]">
+        {rules.data?.some((rule) => !rule.is_default) && <div className="grid grid-cols-[1fr_7.5rem] gap-2 border-t border-slate-100 px-6 py-3">
           <label className="relative block">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <Input className="pl-9" value={ruleSearch} onChange={(event) => setRuleSearch(event.target.value)} placeholder="搜尋店名或分類" aria-label="搜尋自動分類" />
@@ -1679,38 +1413,24 @@ export default function SettingsPage() {
             <option value="expense">支出</option>
             <option value="income">收入</option>
           </Select>
-        </div>
+        </div>}
         <div className="max-h-96 overflow-auto">
           {ruleGroups.length ? ruleGroups.map((group) => (
-            <section key={group.key} aria-labelledby={`rule-group-${group.key}`}>
-              <div className="sticky top-0 z-10 flex items-center justify-between border-y border-slate-100 bg-slate-50/95 px-6 py-2 backdrop-blur">
-                <h3 id={`rule-group-${group.key}`} className="text-xs font-semibold text-slate-500">{group.label}</h3>
-                <span className="text-xs text-slate-400">{group.items.length} 條</span>
-              </div>
-              <div className="divide-y divide-slate-100">
+            <section key={group.key} aria-label={group.label} className="divide-y divide-slate-100 border-t border-slate-100">
                 {group.items.map((rule) => (
-                  <Appear motion="row" key={rule.id} className="flex flex-wrap items-center gap-3 px-6 py-3">
-                    <code className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{rule.keyword}</code>
-                    <span className="text-sm text-slate-400">→</span>
-                    <span className="text-sm font-medium text-slate-700">{rule.category_name}</span>
-                    <span className="text-xs text-slate-500">{rule.account_name ? `只用於 ${rule.account_name}` : "所有帳戶"}</span>
-                    <Badge>{rule.transaction_kind === "income" ? "收入" : "支出"}</Badge>
-                    <div className="ml-auto flex items-center gap-1">
-                      <button type="button" aria-label={`編輯規則 ${rule.keyword}`} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={() => editRule(rule)}>
-                        <Pencil size={15} />
-                      </button>
-                      <button type="button" aria-label={`刪除規則 ${rule.keyword}`} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => deleteRule.mutate(rule.id)}>
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
+                  <Appear motion="row" key={rule.id} className="px-6 py-1.5">
+                    <InfoRow
+                      title={`${rule.keyword} → ${rule.category_name}`}
+                      note={`${rule.transaction_kind === "income" ? "收入" : "支出"}${rule.account_name ? ` · 只用於 ${rule.account_name}` : ""}`}
+                    >
+                      <Button variant="ghost" className="size-10" icon={<Pencil size={16} />} label={`編輯規則 ${rule.keyword}`} onClick={() => editRule(rule)} />
+                      <Button variant="ghost" className="size-10 hover:bg-red-50 hover:text-red-600" icon={<Trash2 size={16} />} label={`刪除規則 ${rule.keyword}`} onClick={() => deleteRule.mutate(rule.id)} />
+                    </InfoRow>
                   </Appear>
                 ))}
-              </div>
             </section>
-          )) : (
-            <div className="px-6 py-10 text-center text-sm text-slate-400">
-              {rules.data?.some((rule) => !rule.is_default) ? "找不到符合條件的自動分類。" : "目前沒有自己建立的自動分類；常見店家仍會正常分類。"}
-            </div>
+          )) : rules.data?.some((rule) => !rule.is_default) && (
+            <p className="border-t border-slate-100 px-6 py-3 text-sm text-slate-400">找不到符合條件的自動分類。</p>
           )}
         </div>
       </Card>

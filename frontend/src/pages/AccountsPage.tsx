@@ -5,19 +5,14 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
-  CalendarCheck,
   CalendarClock,
   Check,
-  Clock,
-  Droplet,
   HandCoins,
-  Hourglass,
   List,
   PauseCircle,
   Pencil,
   ReceiptText,
   RotateCcw,
-  Settings2,
   Banknote,
   Bitcoin,
   Building2,
@@ -46,11 +41,10 @@ import {
   DateInput,
   Dialog,
   EmptyState,
+  Fact,
   Field,
-  FormContext,
   FormOptions,
   FormActions,
-  FormStep,
   Input,
   MarkedIcon,
   PageHeader,
@@ -485,7 +479,7 @@ export default function AccountsPage() {
       />
 
       {message && (
-        <Appear motion="grow" className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <Appear motion="grow" className="mb-3 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-1.5 text-sm text-emerald-800">
           {message}
           <button aria-label="關閉訊息" className="grid size-8 place-items-center rounded-full" onClick={() => setMessage("")}>×</button>
         </Appear>
@@ -499,7 +493,7 @@ export default function AccountsPage() {
       {accounts.isLoading ? (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((item) => (
-            <div key={item} className="h-64 animate-pulse rounded-2xl bg-slate-200/70" />
+            <div key={item} className="h-32 animate-pulse rounded-3xl bg-slate-200/70" />
           ))}
         </div>
       ) : !accounts.data ? null : !visibleAccounts.length ? (
@@ -512,7 +506,7 @@ export default function AccountsPage() {
           />
         </Card>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-5">
           <AccountGroup
             title="資產帳戶"
             subtitle={`${assetAccounts.length} 個帳戶`}
@@ -546,8 +540,8 @@ export default function AccountsPage() {
         onRetry={() => { void cardCycles.refetch(); }}
       />
       {archivedAccounts.length > 0 && (
-        <details className="group mt-6 rounded-xl border border-slate-200 bg-white">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3.5 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
+        <details className="card-surface group mt-3 rounded-2xl bg-white shadow-soft">
+          <summary className="flex cursor-pointer list-none min-h-11 items-center gap-3 rounded-2xl px-4 text-slate-600 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
             <span className="flex min-w-0 flex-1 items-center gap-2">
               <Archive size={18} aria-hidden="true" />
               <span className="sr-only">已封存帳戶</span>
@@ -558,7 +552,7 @@ export default function AccountsPage() {
           </summary>
           <ul className="divide-y divide-slate-100 border-t border-slate-100 px-4">
             {archivedAccounts.map((account) => (
-              <Appear as="li" motion="row" key={account.id} className="flex items-center justify-between gap-3 py-3">
+              <Appear as="li" motion="row" key={account.id} className="flex items-center justify-between gap-3 py-1.5">
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium text-slate-700">{account.name}</p>
                   <p className="mt-1 text-xs tabular-nums text-slate-500">{account.owner_label} · {account.currency} {account.balance.toLocaleString()}</p>
@@ -576,7 +570,7 @@ export default function AccountsPage() {
         {archiveTarget && <div className="space-y-4">
           <p className="flex items-center gap-3 font-semibold"><Archive size={20} aria-hidden="true" className="text-slate-400" />{archiveTarget.name}</p>
           <p className="sr-only">封存後，餘額不再列入總資產，且不能新增交易。</p>
-          {!!archiveTarget.linked_email_rules?.length && <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800"><PauseCircle size={17} aria-hidden="true" /><span className="sr-only">下列信用卡的郵件同步與繳款記帳將暫停：</span>{archiveTarget.linked_email_rules.join("、")}</div>}
+          {!!archiveTarget.linked_email_rules?.length && <div className="flex items-center gap-2 text-sm text-amber-700"><PauseCircle size={17} aria-hidden="true" /><span className="sr-only">下列信用卡的郵件同步與繳款記帳將暫停：</span>{archiveTarget.linked_email_rules.join("、")}</div>}
           {archiveTarget.account_type === "crypto" && <p className="flex items-center gap-2 text-amber-700"><PauseCircle size={17} aria-hidden="true" /><span className="sr-only">交易所自動同步也會暫停。</span></p>}
           {deleteAccount.isError && <p role="alert" className="text-sm text-red-600">{deleteAccount.error.message}</p>}
           <div className="flex justify-end gap-3"><Button icon={<Archive size={21} />} label={deleteAccount.isPending ? "封存中…" : "確認封存"} busy={deleteAccount.isPending} className="size-12" disabled={deleteAccount.isPending} onClick={() => deleteAccount.mutate(archiveTarget.id)} /></div>
@@ -641,7 +635,7 @@ export default function AccountsPage() {
         title="更新帳戶餘額"
         description="先選擇要更新的帳戶，再輸入現在看到的實際餘額。"
       >
-        <div className="space-y-2">
+        <div className="divide-y divide-slate-100">
           {visibleAccounts.length ? (
             visibleAccounts.map((account) => {
               const Icon = iconFor(account.account_type);
@@ -649,13 +643,13 @@ export default function AccountsPage() {
                 <button
                   key={account.id}
                   type="button"
-                  className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40"
+                  className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left transition hover:bg-slate-50"
                   onClick={() => {
                     setBalancePickerOpen(false);
                     setBalanceAccount(account);
                   }}
                 >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
                     <Icon size={19} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -687,27 +681,21 @@ export default function AccountsPage() {
         title={`更新${balanceAccount?.name || ""}餘額`}
         description="這會建立一筆新的餘額紀錄，不會改動舊資料。"
       >
-        <form className="space-y-5" onSubmit={submitBalance}>
-          <FormContext value={balanceAccount?.name || "更新帳戶餘額"} />
-          <FormStep number={1} title="現在的帳戶餘額是多少？">
+        <form className="space-y-4" onSubmit={submitBalance}>
+          <div className="grid grid-cols-2 gap-3">
             <Field label={`餘額（${balanceAccount?.currency || ""}）`}>
               <Input name="amount" type="number" step="any" defaultValue={balanceAccount?.balance} required autoFocus />
             </Field>
-          </FormStep>
-          <FormStep number={2} title="這筆餘額是哪一天的？" tone="blue">
             <Field label="餘額日期">
               <DateInput name="snapshot_date" defaultValue={taipeiDateInputValue()} required />
             </Field>
-          </FormStep>
+          </div>
           {balanceAccount?.currency !== "TWD" && (
-            <details className="rounded-2xl border border-slate-200 px-4 py-3">
-              <summary aria-label="其他設定（自訂匯率）" className="cursor-pointer list-none text-slate-500"><Settings2 size={18} aria-hidden="true" /></summary>
-              <div className="mt-4">
-                <Field label="自訂換算匯率" hint="留空時使用系統中最近的匯率。">
-                  <Input name="fx_rate" type="number" step="any" placeholder={`1 ${balanceAccount?.currency || ""} = ? TWD`} />
-                </Field>
-              </div>
-            </details>
+            <FormOptions title="其他設定（自訂匯率）">
+              <Field label="自訂換算匯率" hint="留空時使用系統中最近的匯率。">
+                <Input name="fx_rate" type="number" step="any" placeholder={`1 ${balanceAccount?.currency || ""} = ? TWD`} />
+              </Field>
+            </FormOptions>
           )}
           {addBalance.isError && (
             <p className="text-sm text-red-600">{(addBalance.error as Error).message}</p>
@@ -726,15 +714,10 @@ export default function AccountsPage() {
       >
         {cardPaymentAccount && (
           <form className="space-y-4" onSubmit={submitCardPayment}>
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs text-slate-500">目前欠款</p>
-              <p className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-800"><Amount value={money(Math.abs(cardPaymentAccount.balance), cardPaymentAccount.currency)} /></p>
-              <p className="mt-1 text-xs text-slate-500">
-                {cardPaymentCycle?.current_bill
-                  ? `正式帳單剩餘 ${money(cardPaymentCycle.current_bill.remaining_due ?? cardPaymentCycle.current_bill.amount_due, cardPaymentAccount.currency)}`
-                  : "尚無正式帳單，仍可記錄已支付的金額。"}
-              </p>
-            </div>
+            <dl className="divide-y divide-slate-100 border-b border-slate-100">
+              <Fact label="目前欠款">{money(Math.abs(cardPaymentAccount.balance), cardPaymentAccount.currency)}</Fact>
+              {cardPaymentCycle?.current_bill && <Fact label="正式帳單剩餘">{money(cardPaymentCycle.current_bill.remaining_due ?? cardPaymentCycle.current_bill.amount_due, cardPaymentAccount.currency)}</Fact>}
+            </dl>
             {cardPaymentSources.length ? (
               <Field label="付款帳戶">
                 <Select
@@ -753,9 +736,9 @@ export default function AccountsPage() {
                 </Select>
               </Field>
             ) : (
-              <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">沒有同幣別的付款帳戶，請先新增銀行或現金帳戶。</p>
+              <p role="alert" className="text-sm text-amber-700">沒有同幣別的付款帳戶，請先新增銀行或現金帳戶。</p>
             )}
-            <label className="flex items-start gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={reuseCardPaymentDebit}
@@ -764,9 +747,9 @@ export default function AccountsPage() {
                   setSelectedCardPaymentDebitId("");
                   setSelectedCurrentBillId(null);
                 }}
-                className="mt-1 accent-emerald-600"
+                className="accent-emerald-600"
               />
-              <span>已在付款帳戶記錄扣款<span className="mt-1 block text-xs text-slate-500">選擇現有扣款連結信用卡繳款，付款帳戶不會再扣一次。</span></span>
+              <span>已在付款帳戶記錄扣款<span className="sr-only">：選擇現有扣款連結信用卡繳款，付款帳戶不會再扣一次。</span></span>
             </label>
             {reuseCardPaymentDebit ? (
               <div className="space-y-3">
@@ -777,7 +760,7 @@ export default function AccountsPage() {
                   <p role="alert" className="flex items-center gap-2 text-sm text-red-600"><span className="sr-only">無法載入扣款：</span>{cardPaymentCandidates.error.message} <Button variant="ghost" icon={<RotateCcw size={17} />} label="重試" onClick={() => { void cardPaymentCandidates.refetch(); }} /></p>
                 )}
                 {cardPaymentCandidates.data && cardPaymentCandidates.data.length === 0 && (
-                  <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">此付款帳戶沒有可連結的扣款。</p>
+                  <p className="text-sm text-slate-500">此付款帳戶沒有可連結的扣款。</p>
                 )}
                 {cardPaymentCandidates.data && cardPaymentCandidates.data.length > 0 && (
                   <Field label="已記錄的扣款">
@@ -800,14 +783,10 @@ export default function AccountsPage() {
                   </Field>
                 )}
                 {selectedCardPaymentDebit && (
-                  <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-                    <p>繳款金額：{money(Math.abs(selectedCardPaymentDebit.amount), cardPaymentAccount.currency)}</p>
-                    <p>繳款日期：{selectedCardPaymentDebit.transaction_date}</p>
-                    <p className="mt-1 text-xs">金額與日期依現有扣款記錄，無法在此修改。</p>
-                  </div>
+                  <p className="text-sm text-slate-600"><span>繳款金額：{money(Math.abs(selectedCardPaymentDebit.amount), cardPaymentAccount.currency)}</span> · <span>繳款日期：{selectedCardPaymentDebit.transaction_date}</span></p>
                 )}
                 {selectedCardPaymentDebit && cardPaymentCycle?.current_bill?.id && (
-                  <label className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-700">
+                  <label className="flex items-start gap-2 text-sm text-slate-700">
                     <input
                       type="checkbox"
                       checked={selectedCurrentBillId === cardPaymentCycle.current_bill.id}
@@ -817,7 +796,7 @@ export default function AccountsPage() {
                     <span>
                       這筆扣款用來銷帳目前帳單
                       <span className="mt-1 block text-xs text-slate-600">
-                        繳款期限 {cardPaymentCycle.current_bill.due_date} · 尚待繳 {money(cardPaymentCycle.current_bill.remaining_due ?? cardPaymentCycle.current_bill.amount_due, cardPaymentAccount.currency)}。請確認這筆扣款屬於這期帳單。
+                        繳款期限 {cardPaymentCycle.current_bill.due_date} · 尚待繳 {money(cardPaymentCycle.current_bill.remaining_due ?? cardPaymentCycle.current_bill.amount_due, cardPaymentAccount.currency)}
                       </span>
                     </span>
                   </label>
@@ -863,30 +842,13 @@ export default function AccountsPage() {
       >
         {detailAccount && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-400">帳戶總價值</p>
-              <p className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink"><Amount value={money(Math.abs(detailAccount.total_twd))} /></p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-100 p-4">
-                <p className="text-xs font-medium text-slate-400">
-                  {detailAccount.valuation_mode === "auto_estimate" ? "非持倉估算餘額" : "餘額紀錄"}
-                </p>
-                <p className="mt-1 text-lg font-bold text-slate-800">
-                  {money(
-                    detailAccount.valuation_mode === "auto_estimate"
-                      ? detailAccount.auto_balance_base_twd || 0
-                      : detailAccount.balance_twd,
-                  )}
-                </p>
-                <p className="mt-1 text-xs text-slate-400">{detailAccount.balance_date || "尚未記錄餘額"}</p>
-              </div>
-              <div className="rounded-2xl border border-slate-100 p-4">
-                <p className="text-xs font-medium text-slate-400">投資持倉明細</p>
-                <p className="mt-1 text-lg font-bold text-slate-800">{money(detailAccount.investments_twd)}</p>
-                <p className="mt-1 text-xs text-slate-400">{detailAccount.positions_count} 筆持倉</p>
-              </div>
-            </div>
+            <dl className="divide-y divide-slate-100">
+              <Fact label="帳戶總價值">{money(Math.abs(detailAccount.total_twd))}</Fact>
+              <Fact label={detailAccount.valuation_mode === "auto_estimate" ? "非持倉估算餘額" : "餘額紀錄"} note={detailAccount.balance_date || "尚未記錄餘額"}>
+                {money(detailAccount.valuation_mode === "auto_estimate" ? detailAccount.auto_balance_base_twd || 0 : detailAccount.balance_twd)}
+              </Fact>
+              <Fact label="投資持倉明細" note={`${detailAccount.positions_count} 筆持倉`}>{money(detailAccount.investments_twd)}</Fact>
+            </dl>
             <div className="sr-only">
               {detailAccount.valuation_mode === "auto_estimate"
                 ? "此帳戶使用「自動估算總資產」：總資產 = 非持倉估算餘額 + 最新持倉市值。之後持倉行情變動會反映到帳戶總值。"
@@ -895,7 +857,7 @@ export default function AccountsPage() {
                   : "此帳戶使用「餘額 + 持倉」：總資產會由餘額紀錄加上持倉市值。"}
             </div>
             {detailAccount.positions_count > 0 && (
-              <div className="flex flex-col gap-2 rounded-2xl border border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-800">自動估算總資產</p>
                   <p className="sr-only">用目前總資產校準一次，之後按「更新行情」時，帳戶總值會跟著持倉市值變動。</p>
@@ -943,12 +905,12 @@ function AccountGroup({
 }) {
   return (
     <section>
-      <div className="mb-3 flex items-center gap-2 text-slate-400">
+      <div className="mb-2 flex items-center gap-2 text-slate-400">
         {title === "負債帳戶" ? <CreditCard size={19} aria-hidden="true" /> : <Wallet size={19} aria-hidden="true" />}
         <h2 className="sr-only">{title}</h2>
         <Badge><span className="sr-only">{subtitle}</span><span aria-hidden="true">{accounts.length}</span></Badge>
       </div>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
         {accounts.map((account) => {
           const Icon = iconFor(account.account_type);
           const isCreditCard = account.account_type === "credit_card";
@@ -966,99 +928,69 @@ function AccountGroup({
             target?.scrollIntoView?.({ behavior: "smooth", block: "center" });
           };
           return (
-            <Card key={account.id} className="overflow-hidden" aria-label={`${account.name} 帳戶摘要`}>
-              <div className="p-5">
-                <div className="flex items-start gap-4">
-                  <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent">
-                    <Icon size={21} />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="truncate font-bold text-slate-800">{account.name}</h3>
-                    {accountSubtitle && <p className="mt-1 truncate text-xs text-slate-400">{accountSubtitle}</p>}
-                  </div>
-                  <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                    <Badge>{account.owner_label}</Badge>
-                    {/* TWD is already written in front of the amount; only a foreign currency needs a tag. */}
-                    {account.currency !== "TWD" && (
-                      <Badge tone={account.nature === "asset" ? "slate" : "red"}>{account.currency}</Badge>
-                    )}
-                  </div>
+            <Card key={account.id} className="px-4 pb-2 pt-4" aria-label={`${account.name} 帳戶摘要`}>
+              <div className="flex items-center gap-3">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                  <Icon size={20} />
                 </div>
-                <div className="mt-4 flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="sr-only">
-                      {account.nature === "asset" ? "帳戶總價值" : isCreditCard ? "目前欠款" : "目前負債"}
-                    </p>
-                    <p className={`font-display text-2xl font-semibold tracking-tight ${account.nature === "liability" ? "text-red-600" : "text-ink"}`}>
-                      <Amount value={money(Math.abs(account.total_twd))} />
-                    </p>
-                  </div>
-                  <div className="mb-1 flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
-                    {!account.balance_date && <Badge tone="amber"><AlertTriangle size={13} aria-label="尚未更新" /></Badge>}
-                    {snapshotIsStale && <Badge tone="amber"><AlertTriangle size={13} aria-hidden="true" />{staleDays}<span className="sr-only"> 天未更新</span></Badge>}
-                    {account.is_liquid && <span className="sr-only">流動資產</span>}
-                    <span className="flex items-center gap-1 tabular-nums"><Clock size={13} aria-hidden="true" /><span className="sr-only">{isCreditCard ? "資料更新" : "餘額更新"} </span>{account.balance_date ? account.balance_date.slice(5).replace("-", "/") : "—"}</span>
-                  </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate font-bold text-slate-800">{account.name}</h3>
+                  {/* One quiet line: kind, owner, foreign currency, then the date (or the card's pay day). */}
+                  <p className="mt-0.5 truncate text-xs tabular-nums text-slate-400">
+                    {[accountSubtitle, account.owner_label, account.currency !== "TWD" && account.currency].filter(Boolean).join(" · ")}
+                    {cycle
+                      ? <span> · <span className="sr-only">每月 </span>{cycle.payment_due_day} 日繳款</span>
+                      : <span><span className="sr-only">{isCreditCard ? "資料更新" : "餘額更新"}</span> · {account.balance_date ? account.balance_date.slice(5).replace("-", "/") : "—"}</span>}
+                    {account.is_liquid && <span className="sr-only"> · 流動資產</span>}
+                  </p>
                 </div>
-                {isCreditCard && cardCyclesLoading && (
-                  <div className="mt-4 grid grid-cols-2 gap-2" role="status" aria-label="正在載入信用卡帳單">
-                    <div className="h-[66px] animate-pulse rounded-xl bg-slate-100" />
-                    <div className="h-[66px] animate-pulse rounded-xl bg-slate-100" />
-                  </div>
-                )}
-                {isCreditCard && !cardCyclesLoading && cycle && (
-                  <div className="mt-4 space-y-3">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-xl bg-slate-100 px-3 py-2.5">
-                        <p className="flex items-center gap-1 text-[11px] font-medium tabular-nums text-ink">
-                          <ReceiptText size={13} aria-hidden="true" />
-                          <span className="truncate">{cycle.current_bill ? "本期應繳" : cycle.last_paid_bill ? "最近帳單" : "正式帳單"}</span>
-                          {cycle.current_bill ? cycle.current_bill.due_date.slice(5).replace("-", "/") : cycle.last_paid_bill ? cycle.last_paid_bill.due_date.slice(5).replace("-", "/") : ""}
-                        </p>
-                        <p className="mt-1 truncate text-sm font-bold text-ink">
-                          {cycle.current_bill
-                            ? money(cycle.current_bill.remaining_due ?? cycle.current_bill.amount_due, cycle.currency)
-                            : cycle.last_paid_bill ? <Check size={17} className="text-emerald-600" aria-label="已繳清" /> : <span className="text-slate-400">—<span className="sr-only">尚未匯入</span></span>}
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-                        <p className="flex items-center gap-1 text-[11px] font-medium text-slate-500"><Hourglass size={13} aria-hidden="true" /><span className="truncate">{cycle.cycle_boundary_known ? "未出帳欠款" : "待核對欠款"}</span></p>
-                        <p className="mt-1 truncate text-sm font-bold text-slate-800">
-                          {money(cycle.unbilled.amount, cycle.currency)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge tone="blue"><CalendarCheck size={13} aria-hidden="true" /><span className="sr-only">每月 </span>{cycle.payment_due_day}<span className="sr-only"> 日繳款</span></Badge>
-                      {cycle.cycle_boundary_known ? (
-                        <Badge><CalendarClock size={13} aria-hidden="true" /><span className="sr-only">每月 </span>{cycle.closing_day}<span className="sr-only"> 日結帳</span></Badge>
-                      ) : (
-                        <Link
-                          to="/settings#email"
-                          aria-label="設定結帳日"
-                          className="grid size-8 place-items-center rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100"
-                        >
-                          <CalendarClock size={15} aria-hidden="true" />
-                        </Link>
-                      )}
-                    </div>
-                  </div>
+                {!account.balance_date && <Badge tone="amber"><AlertTriangle size={13} aria-label="尚未更新" /></Badge>}
+                {snapshotIsStale && <Badge tone="amber"><span className="flex items-center gap-1"><AlertTriangle size={13} aria-hidden="true" /><span>{staleDays}<span className="sr-only"> 天未更新</span></span></span></Badge>}
+                {cycle && !cycle.cycle_boundary_known && (
+                  <Link
+                    to="/settings#email"
+                    aria-label="設定結帳日"
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100"
+                  >
+                    <CalendarClock size={15} aria-hidden="true" />
+                  </Link>
                 )}
               </div>
-              <div className="flex border-t border-slate-100 bg-slate-50/60 p-2">
+              {isCreditCard && cardCyclesLoading && (
+                <div className="mt-2 h-[72px] animate-pulse rounded-xl bg-slate-100" role="status" aria-label="正在載入信用卡帳單" />
+              )}
+              {isCreditCard && !cardCyclesLoading && cycle && (
+                <dl className="mt-1.5">
+                  <Fact label={<><span>{cycle.current_bill ? "本期應繳" : cycle.last_paid_bill ? "最近帳單" : "正式帳單"}</span> <span className="tabular-nums">{(cycle.current_bill || cycle.last_paid_bill)?.due_date.slice(5).replace("-", "/")}</span></>}>
+                    {cycle.current_bill
+                      ? money(cycle.current_bill.remaining_due ?? cycle.current_bill.amount_due, cycle.currency)
+                      : cycle.last_paid_bill ? <Check size={17} className="inline text-emerald-600" aria-label="已繳清" /> : <span className="text-slate-400">—<span className="sr-only">尚未匯入</span></span>}
+                  </Fact>
+                  <Fact label={cycle.cycle_boundary_known ? "未出帳欠款" : "待核對欠款"}>{money(cycle.unbilled.amount, cycle.currency)}</Fact>
+                </dl>
+              )}
+              {/* The balance and its buttons share one line (2026-12-24: no separate button bar). */}
+              <div className="flex flex-wrap items-center">
+                <p className={`min-w-0 font-display text-2xl font-semibold leading-7 tracking-tight ${account.nature === "liability" ? "text-red-600" : "text-ink"}`}>
+                  {account.nature === "asset"
+                    ? <span className="sr-only">帳戶總價值</span>
+                    : <span className="block font-sans text-xs font-normal leading-4 tracking-normal text-slate-500">{isCreditCard ? "目前欠款" : "目前負債"}</span>}
+                  <Amount value={money(Math.abs(account.total_twd))} />
+                </p>
+                <div className="-mr-2 ml-auto flex">
                 {hasCardSync ? (
                   <>
-                    <Button variant="ghost" icon={<HandCoins size={19} />} label="記錄繳款" className="flex-1 text-emerald-700" onClick={() => onCardPayment(account)} />
-                    <Button variant="ghost" icon={<ReceiptText size={19} />} label="帳單明細" className="flex-1 text-emerald-700" onClick={showCycleDetails} />
+                    <Button variant="ghost" icon={<HandCoins size={19} />} label="記錄繳款" className="text-emerald-700" onClick={() => onCardPayment(account)} />
+                    <Button variant="ghost" icon={<ReceiptText size={19} />} label="帳單明細" className="text-emerald-700" onClick={showCycleDetails} />
                   </>
                 ) : (
                   <>
-                    <Button variant="ghost" icon={<Pencil size={18} />} label={isCreditCard ? "更新負債" : "更新餘額"} className="flex-1" onClick={() => onBalance(account)} />
-                    {isCreditCard && <Button variant="ghost" icon={<HandCoins size={19} />} label="記錄繳款" className="flex-1 text-emerald-700" onClick={() => onCardPayment(account)} />}
+                    <Button variant="ghost" icon={<Pencil size={18} />} label={isCreditCard ? "更新負債" : "更新餘額"} onClick={() => onBalance(account)} />
+                    {isCreditCard && <Button variant="ghost" icon={<HandCoins size={19} />} label="記錄繳款" className="text-emerald-700" onClick={() => onCardPayment(account)} />}
                   </>
                 )}
                 {account.positions_count > 0 && (
-                  <Button variant="ghost" icon={<List size={19} />} label="明細" className="flex-1" onClick={() => onDetail(account)} />
+                  <Button variant="ghost" icon={<List size={19} />} label="明細" onClick={() => onDetail(account)} />
                 )}
                 <Button
                   variant="ghost"
@@ -1067,6 +999,7 @@ function AccountGroup({
                   className="text-slate-400 hover:bg-red-50 hover:text-red-600"
                   onClick={() => onDelete(account)}
                 />
+                </div>
               </div>
             </Card>
           );

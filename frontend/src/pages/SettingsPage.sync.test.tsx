@@ -49,8 +49,8 @@ it("shows delayed synchronization in both connected services and preserves the p
   expect((await screen.findAllByText("同步延遲")).length).toBeGreaterThanOrEqual(2);
   expect(screen.queryByText("自動更新中")).toBeNull();
   expect(screen.queryByText("每小時同步")).toBeNull();
-  expect(screen.getByText("最近完成")).toBeTruthy();
-  expect(screen.getAllByText(/2026\/10\/7/).length).toBeGreaterThan(0);
+  expect(screen.getByText(/最近完成 10\/7/)).toBeTruthy();
+  expect(screen.getAllByText(/上次同步 10\/7/)).toHaveLength(1);
   expect(vi.mocked(api).mock.calls.every(([, options]) => !options?.method || options.method === "GET")).toBe(true);
 });
 
@@ -71,7 +71,7 @@ it("every section says its title once: not again, nor its icon, inside the opene
   show();
   await screen.findAllByText("同步延遲");
   const rows = [...document.querySelectorAll<HTMLElement>("h2 > button[aria-controls^='settings-']")];
-  expect(rows.map((row) => row.querySelector(".font-bold")?.textContent)).toEqual(["外觀模式", "資料備份", "行情與匯率", "交易所同步", "信用卡自動記帳", "自動分類", "分類圖示"]);
+  expect(rows.map((row) => row.querySelector(".font-bold")?.textContent)).toEqual(["外觀模式", "資料備份", "匯率", "交易所同步", "信用卡自動記帳", "自動分類", "分類圖示"]);
   const iconName = (svg: Element) => [...svg.classList].find((name) => /^lucide-./.test(name));
   for (const row of rows) {
     const title = row.querySelector(".font-bold")!.textContent!;

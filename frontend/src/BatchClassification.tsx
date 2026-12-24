@@ -34,7 +34,7 @@ export default function BatchClassification({ rows, categories, selected, onSele
       {active && <Button variant="ghost" icon={selected.length ? <Square size={19} /> : <CheckSquare size={19} />} label={selected.length ? "取消選取" : "選取本頁可分類交易"} disabled={busy} onClick={() => onSelect(selected.length ? [] : eligible.map((row) => row.id))} />}
       {Boolean(undo.length) && <Button variant="secondary" icon={<Undo2 size={19} />} label={revert.isPending ? "復原中…" : `復原上次 ${undo.length} 筆分類`} badge={undo.length} disabled={busy} onClick={() => revert.mutate()} />}
     </div>
-    {active && <Appear motion="grow" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+    {active && <Appear motion="grow" className="space-y-2 rounded-2xl bg-white p-3 shadow-soft">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 tabular-nums"><CheckCheck size={16} aria-hidden="true" />{chosen.length}<span className="sr-only">筆已選。只變更勾選的交易，不建立店家規則、不影響其他月份。</span></p>
       {mixed ? <p role="alert" className="flex items-center gap-2 text-sm text-amber-700"><CircleAlert size={16} aria-hidden="true" />+ / −<span className="sr-only">請將收入與支出分開分類。</span></p> : <div className="flex items-center gap-2">
         <Select aria-label="批次套用分類" value={category} disabled={busy} onChange={(event) => setCategory(event.target.value)}><option value="">—</option>{categories.filter((item) => item.kind === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
