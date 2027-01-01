@@ -264,7 +264,7 @@ function Sidebar({
           mobileOpen ? "visible w-[270px] translate-x-0" : "invisible w-[270px] -translate-x-full lg:visible lg:translate-x-0",
         )}
       >
-        <div className="flex h-24 items-center gap-3 px-6">
+        <div className="flex h-16 items-center gap-3 px-6 lg:h-24">
           <AppLogo className="size-11 shrink-0 rounded-[14px]" />
           {!compact && (
             <div className="min-w-0">
@@ -510,7 +510,7 @@ function LoginScreen() {
   }
 
   return (
-    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10">
+    <div className="safe-screen-pad relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4">
       <div className="absolute inset-0 bg-[url('/finance-home-cover.webp')] bg-cover bg-center opacity-25" />
       <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/65 to-canvas" />
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-card/90 p-7 shadow-2xl backdrop-blur sm:p-9">
@@ -629,7 +629,7 @@ function PublicInfoPage({ kind }: { kind: "privacy" | "terms" }) {
   const privacy = kind === "privacy";
 
   return (
-    <div className="min-h-screen bg-canvas px-4 py-10 text-slate-700 sm:px-6">
+    <div className="safe-screen-pad min-h-screen bg-canvas px-4 text-slate-700 sm:px-6">
       <main className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-card p-6 sm:p-10">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-6">
           <AppLogo className="size-12 rounded-2xl" />
