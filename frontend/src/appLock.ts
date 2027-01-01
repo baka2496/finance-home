@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deviceName, usedPasskeyHere } from "./passkey";
 
 export const AUTO_LOCK_STORAGE_KEY = "finance:autoLockSeconds";
 export const PRIVACY_SHIELD_STORAGE_KEY = "finance:privacyShield";
@@ -17,9 +16,10 @@ export type AutoLockSeconds = (typeof AUTO_LOCK_CHOICES)[number]["value"];
 
 const VALID_SECONDS = new Set<number>(AUTO_LOCK_CHOICES.map((choice) => choice.value));
 
-export function defaultAutoLockSeconds(agent?: string, touchPoints?: number): AutoLockSeconds {
-  const device = deviceName(agent, touchPoints);
-  if (device === "iPhone" || device === "iPad" || usedPasskeyHere()) return 0;
+export function defaultAutoLockSeconds(_agent?: string, _touchPoints?: number): AutoLockSeconds {
+  // 2027-01-02: users should not have to re-unlock every time they switch back to the app;
+  // iPhone/iPad already protect the device with Face ID, and extra in-app locking remains
+  // available in Settings -> 自動上鎖與防窺.
   return -1;
 }
 

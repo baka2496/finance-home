@@ -103,13 +103,13 @@ describe("appLock timing & device defaults", () => {
     expect(shouldAutoLock(null, 999_999, 0)).toBe(false);
   });
 
-  it("defaults to immediate lock on iPhone/iPad or passkey devices, off on desktop without passkey", () => {
-    expect(defaultAutoLockSeconds("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5)).toBe(0);
-    expect(defaultAutoLockSeconds("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe(0);
+  it("defaults auto-lock to off on every device so iPhone users are not locked out on every app switch", () => {
+    expect(defaultAutoLockSeconds("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5)).toBe(-1);
+    expect(defaultAutoLockSeconds("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe(-1);
     expect(defaultAutoLockSeconds("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0)).toBe(-1);
 
     rememberPasskeyHere(42);
-    expect(defaultAutoLockSeconds("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0)).toBe(0);
+    expect(defaultAutoLockSeconds("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0)).toBe(-1);
   });
 
   it("persists auto-lock and privacy-shield settings safely", () => {
