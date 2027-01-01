@@ -127,10 +127,30 @@ describe("3-second expense", () => {
     expect(payload?.get("description")).toBe("支出");
   });
 
-  it("does not save without an amount", async () => {
-    const { onSubmit } = mount();
-    await userEvent.setup().click(screen.getByRole("button", { name: "餐飲" }));
+  it("category first: the tap shows, asks for the amount, and ✓ keeps that category", async () => {
+    let payload: FormData | undefined;
+    const onSubmit = vi.fn((event: FormEvent<HTMLFormElement>) => { event.preventDefault(); payload = new FormData(event.currentTarget); });
+    mount(onSubmit);
+    const user = userEvent.setup();
+    const food = screen.getByRole("button", { name: "餐飲" });
+    await user.click(food);
     expect(onSubmit).not.toHaveBeenCalled();
+    expect(food.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("spinbutton", { name: "花費金額" }));
+    await user.keyboard("60");
+    await user.click(screen.getByRole("button", { name: "儲存支出" }));
+    expect(payload?.get("amount")).toBe("60");
+    expect(payload?.get("category_id")).toBe("3");
+    expect(payload?.get("description")).toBe("餐飲");
+  });
+
+  it("a second tap takes the mark off again", async () => {
+    mount();
+    const user = userEvent.setup();
+    const food = screen.getByRole("button", { name: "餐飲" });
+    await user.click(food);
+    await user.click(food);
+    expect(food.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("shows only expense categories, as icons with no words", () => {

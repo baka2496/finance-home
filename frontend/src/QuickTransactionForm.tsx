@@ -40,7 +40,7 @@ const emptyDraft = () => ({ amount: "", description: "", transaction_date: taipe
 
 /**
  * 3-second record (2026-12-19): type the amount, tap a category icon, done.
- * Tapping a category saves at once; ✨ saves and lets the system pick the category.
+ * Tapping a category saves at once; ✓ saves with the category marked before, or lets the system pick one.
  * Account, date and note default to the last-used account and today; no words on screen.
  */
 export default function QuickTransactionForm({ kind, accounts, categories, owner, pending, error, onSubmit, onCancel }: {
@@ -76,6 +76,12 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
     flushSync(() => setDraft((current: typeof draft) => ({ ...current, category_id: categoryId })));
     formRef.current?.requestSubmit();
   }
+  /** With an amount the tap saves. Without one it marks the category and asks for the amount; ✓ then saves both. */
+  function tapCategory(categoryId: string) {
+    if (draft.amount) return saveWithCategory(categoryId);
+    setDraft({ ...draft, category_id: String(draft.category_id) === categoryId ? "" : categoryId });
+    formRef.current?.querySelector<HTMLInputElement>('input[name="amount"]')?.focus();
+  }
 
   return <form ref={formRef} onSubmit={onSubmit} className="space-y-4 pb-4" aria-label={kind === "expense" ? "快速記錄支出" : "快速記錄收入"}>
     <input type="hidden" name="transaction_kind" value={kind} />
@@ -95,14 +101,14 @@ export default function QuickTransactionForm({ kind, accounts, categories, owner
       }} aria-label={accountLabel}><option value="" aria-label="選擇帳戶">—</option>{accounts.map((item) => <option key={item.id} value={item.id}>{item.name}（{item.owner_label}）</option>)}</Select>
     </div>
     <div role="group" aria-label="分類" className="grid grid-cols-4 gap-3 sm:grid-cols-5">
-      <button type="button" aria-label={kind === "expense" ? "儲存支出" : "儲存收入"} data-quick-save="auto" disabled={pending || !accountId} onClick={() => saveWithCategory("")}
+      <button type="button" aria-label={kind === "expense" ? "儲存支出" : "儲存收入"} data-quick-save="auto" disabled={pending || !accountId} onClick={() => saveWithCategory(String(draft.category_id || ""))}
         className="grid aspect-square place-items-center rounded-2xl bg-forest text-white shadow-sm transition active:scale-95 disabled:opacity-50">
-        {/* ✓ = "just save it" (no category); the universal confirm mark instead of a sparkle. */}
+        {/* ✓ = "just save it"; the universal confirm mark instead of a sparkle. */}
         <Check size={28} strokeWidth={2.75} aria-hidden="true" className={pending ? "animate-pulse" : ""} />
       </button>
       {kindCategories.map((category) => (
-        <button key={category.id} type="button" aria-label={category.name} data-quick-save={category.id} disabled={pending || !accountId} onClick={() => saveWithCategory(String(category.id))}
-          className="grid aspect-square place-items-center rounded-2xl bg-white ring-1 ring-slate-200/80 transition hover:ring-slate-300 active:scale-95 disabled:opacity-50">
+        <button key={category.id} type="button" aria-label={category.name} data-quick-save={category.id} aria-pressed={category === chosenCategory} disabled={pending || !accountId} onClick={() => tapCategory(String(category.id))}
+          className={`grid aspect-square place-items-center rounded-2xl transition active:scale-95 disabled:opacity-50 ${category === chosenCategory ? "bg-accent-soft ring-2 ring-accent" : "bg-white ring-1 ring-slate-200/80 hover:ring-slate-300"}`}>
           <CategoryBadge name={category.name} icon={category.icon} tint={colorOf(category.name, kind === "income")} />
         </button>
       ))}
