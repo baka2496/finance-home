@@ -149,6 +149,26 @@ describe("every save and delete says so when it fails", () => {
   });
 });
 
+describe("the text on the page cannot be selected, only what is typed (user, 2027-01-02)", () => {
+  const css = readFileSync(join(srcDir, "index.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (selector: RegExp) => css.match(new RegExp(`(?:^|\\})\\s*${selector.source}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+
+  it("turns selecting off for the whole page and on in the typing fields, on iPhones too", () => {
+    expect(rule(/body/)).toMatch(/-webkit-user-select: none;\s*user-select: none;/);
+    expect(rule(/input,\s*textarea/)).toMatch(/-webkit-user-select: text;\s*user-select: text;/);
+    expect(readFileSync(join(srcDir, "main.tsx"), "utf8")).toContain('import "./index.css"');
+  });
+
+  it("is not turned back on anywhere", () => {
+    expect(css.match(/[^-]user-select:/g)).toHaveLength(2);
+    const sources = (readdirSync(srcDir, { recursive: true }) as string[]).filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name));
+    expect(sources.length).toBeGreaterThan(30);
+    for (const name of sources) {
+      expect(readFileSync(join(srcDir, name), "utf8"), name).not.toMatch(/\bselect-(text|all|auto)\b|userSelect/);
+    }
+  });
+});
+
 describe("the chosen look stays consistent", () => {
   // 2027-01-01: "the current style feels odd". Out of five samples modelled on big companies the user
   // picked Apple's, which replaced "A 清透卡片" (light) and "C 深色高級" (dark) of 2026-11-23.
