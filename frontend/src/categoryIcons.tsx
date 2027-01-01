@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useChartTheme } from "./chartTheme";
 import {
@@ -88,7 +88,7 @@ export function CategoryBadge({
   return (
     <span
       className={`grid ${box} shrink-0 place-items-center rounded-xl text-sm font-semibold ${className}`}
-      style={{ background: `${tint}1f`, color: tint }}
+      style={{ background: `${tint}1f`, color: tint, "--tile": tint } as CSSProperties}
       data-category-icon={Icon ? icon : "letter"}
       aria-hidden="true"
     >

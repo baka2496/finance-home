@@ -52,6 +52,7 @@ import {
 } from "./passkey";
 import PendingUploads from "./PendingUploads";
 import { unfinishedDraftKind } from "./QuickTransactionForm";
+import { getAppStyle } from "./appStyle";
 import type { Account, Category } from "./types";
 import { AppLogo, Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
@@ -178,6 +179,25 @@ function GlobalOwnerBar({ actionsRef }: { actionsRef: (element: HTMLDivElement |
       {show && <p className="sr-only">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>}
       <div ref={actionsRef} className="flex items-center gap-2" data-page-actions-slot="desktop" />
     </div>
+  );
+}
+
+/** Style samples only: the four main pages and + within thumb's reach, as the big finance apps do. */
+function MobileTabBar() {
+  const navigate = useNavigate();
+  if (!getAppStyle()) return null;
+  const [home, accounts, transactions, investments] = primaryNavigation;
+  return (
+    <nav className="mobile-tab-bar lg:hidden" aria-label="主要頁面">
+      {[home, transactions, null, investments, accounts].map((item) => item ? (
+        <NavLink key={item.to} to={item.to} end={item.to === "/"} data-tab>
+          <span data-tab-icon><item.icon size={22} aria-hidden="true" /></span>
+          <span>{item.label}</span>
+        </NavLink>
+      ) : (
+        <button key="add" type="button" aria-label="新增交易" data-tab-add onClick={() => navigate("/transactions?quick=expense")}><Plus size={24} /></button>
+      ))}
+    </nav>
   );
 }
 
@@ -784,6 +804,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
         </main>
       </div>
       <MobileQuickActions />
+      <MobileTabBar />
     </div>
   );
 }

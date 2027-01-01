@@ -19,6 +19,7 @@ import {
 import { CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Eraser, Loader2, Minus, Plus, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
+import { getAppStyle } from "./appStyle";
 import { useDarkMode } from "./chartTheme";
 import { taipeiDateInputValue, taipeiMonthInputValue } from "./date";
 import { Appear, Swap } from "./motion";
@@ -83,12 +84,12 @@ const figureIconTones = {
 
 /** A large amount with the currency code ("TWD", "USD") shown small and grey in front of the number. */
 export function Amount({ value, className }: { value: string; className?: string }) {
-  const match = /^([A-Z]{3,5}) (.*)$/.exec(value);
+  const match = /^([A-Z]{3,5}) (.*)$/.exec(value) ?? /^(NT\$)(.*)$/.exec(value);
   if (!match) return <span className={className}>{value}</span>;
   const [, currency, digits] = match;
   return (
     <span className={className}>
-      <span className="mr-[0.3em] align-baseline text-[0.5em] font-medium tracking-normal text-slate-400">{currency}</span>
+      <span data-currency className="mr-[0.3em] align-baseline text-[0.5em] font-medium tracking-normal text-slate-400">{currency}</span>
       {digits}
     </span>
   );
@@ -125,7 +126,7 @@ export function Figure({
   const name = caption ? <><span aria-hidden="true">{caption}</span><span className="sr-only">{label}</span></> : label;
   if (layout === "row" && icon) {
     return (
-      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-soft sm:items-start sm:p-4", className)} data-figure-layout="row">
+      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-soft sm:items-start sm:p-4", className)} data-figure data-figure-layout="row">
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
         {/* Phones: name, quiet note and number on one line. Wider: three short lines beside the icon. */}
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:block">
@@ -137,12 +138,12 @@ export function Figure({
     );
   }
   return (
-    <div className={cn("card-surface flex min-w-0 flex-col justify-center rounded-2xl bg-white px-3.5 py-3 shadow-soft sm:p-4", className)}>
+    <div className={cn("card-surface flex min-w-0 flex-col justify-center rounded-2xl bg-white px-3.5 py-3 shadow-soft sm:p-4", className)} data-figure data-tone={iconTone}>
       <div className="flex min-w-0 items-center gap-2">
-        {icon && <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", figureIconTones[iconTone])}>{icon}</span>}
+        {icon && <span data-figure-icon className={cn("grid size-7 shrink-0 place-items-center rounded-lg", figureIconTones[iconTone])}>{icon}</span>}
         <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
       </div>
-      <p className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
+      <p data-figure-value className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
       {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
     </div>
   );
@@ -170,7 +171,7 @@ export function FigureRow({
   className?: string;
 }) {
   return (
-    <section aria-label={label} className={cn("mb-4 grid grid-cols-1 gap-3", className)}>
+    <section aria-label={label} data-figure-row className={cn("mb-4 grid grid-cols-1 gap-3", className)}>
       {children}
     </section>
   );
@@ -1047,6 +1048,7 @@ export const money = (value: number, currency = "TWD", options: { signed?: boole
   }
   const digits = new Intl.NumberFormat("zh-TW", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(amount));
   const sign = amount < 0 ? "−" : options.signed && amount > 0 ? "+" : "";
+  if (code === "TWD" && getAppStyle()) return `${sign}NT$${digits}`;
   return `${code} ${sign}${digits}`;
 };
 

@@ -36,7 +36,9 @@ import { Appear, Swap } from "../motion";
 import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
 import { Amount, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormActions, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
+import { getAppStyle } from "../appStyle";
 import { useChartTheme } from "../chartTheme";
+import { compactAmount } from "../netWorthTrend";
 import { useCategoryColors } from "../categoryIcons";
 
 const recurringPresets = ["房貸", "車貸", "信貸", "學貸", "房租", "保險", "健身房月費", "手機費", "網路費", "訂閱服務"];
@@ -106,6 +108,7 @@ function indicatorState(key: string, value: number | null) {
 
 export default function AnalysisPage() {
   const chartTheme = useChartTheme();
+  const barColors = chartTheme.bars ?? [chartTheme.ink, chartTheme.muted];
   // Same colour per category as the transaction list and the record form.
   const categoryColorOf = useCategoryColors();
   const client = useQueryClient();
@@ -655,17 +658,17 @@ export default function AnalysisPage() {
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
                 <h2 className="sr-only">現金流趨勢</h2>
-                <ChartLegend className="ml-auto" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
+                <ChartLegend className="ml-auto" items={[{ name: "收入", color: barColors[0] }, { name: "支出", color: barColors[1] }]} />
               </div>
               <div className="mt-3 h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dashboard.data?.cashflow_trend || []} accessibilityLayer={false}>
                     <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeDasharray="4 4" />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                    <YAxis width={70} tickLine={false} axisLine={false} tickFormatter={(value) => `${value / 1000}k`} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={getAppStyle() ? (value) => `${Number(String(value).slice(5))}月` : undefined} />
+                    <YAxis width={70} tickLine={false} axisLine={false} tickFormatter={getAppStyle() ? compactAmount : (value) => `${value / 1000}k`} />
                     <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: "rgba(17, 17, 17, .05)" }} />
-                    <Bar dataKey="income" name="收入" fill={chartTheme.ink} radius={[5, 5, 0, 0]} maxBarSize={34} />
-                    <Bar dataKey="expense" name="支出" fill={chartTheme.muted} radius={[5, 5, 0, 0]} maxBarSize={34} />
+                    <Bar dataKey="income" name="收入" fill={barColors[0]} radius={[5, 5, 0, 0]} maxBarSize={34} />
+                    <Bar dataKey="expense" name="支出" fill={barColors[1]} radius={[5, 5, 0, 0]} maxBarSize={34} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

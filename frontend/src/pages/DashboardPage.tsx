@@ -39,6 +39,7 @@ import AttentionReminders from "../AttentionReminders";
 import { PasskeyPrompt } from "../PasskeySettings";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Dashboard, Transaction } from "../types";
+import { getAppStyle } from "../appStyle";
 import { useChartTheme } from "../chartTheme";
 import NetWorthTrendChart from "../NetWorthTrendChart";
 import { compactAmount, longDate, shortDate, withTime } from "../netWorthTrend";
@@ -111,6 +112,7 @@ export default function DashboardPage() {
   const [ownerFilter] = useOwnerFilter();
   const chartTheme = useChartTheme();
   const chartColors = chartTheme.categorical;
+  const barColors = chartTheme.bars ?? [chartTheme.ink, chartTheme.muted];
   const icons = useCategoryIcons();
   const colorOf = useCategoryColors();
   const dashboard = useQuery({
@@ -201,7 +203,7 @@ export default function DashboardPage() {
             <Card className="p-4 sm:p-6">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-slate-400"><BarChart3 size={20} aria-hidden="true" /><span className="sr-only">近六個月現金流</span></h2>
-                <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
+                <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: barColors[0] }, { name: "支出", color: barColors[1] }]} />
                 <Badge tone={saved ? "green" : "red"}>
                   {saved ? <TrendingUp size={16} aria-label="本月有結餘" /> : <TrendingDown size={16} aria-label="本月支出較高" />}
                 </Badge>
@@ -210,11 +212,11 @@ export default function DashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.cashflow_trend} barGap={6} accessibilityLayer={false}>
                     <CartesianGrid vertical={false} stroke={chartTheme.grid} />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                    <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(value) => `${value / 1000}k`} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={getAppStyle() ? (value) => `${Number(String(value).slice(5))}月` : undefined} />
+                    <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={getAppStyle() ? compactAmount : (value) => `${value / 1000}k`} />
                     <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: "rgba(91, 108, 240, .06)" }} />
-                    <Bar dataKey="income" name="收入" fill={chartTheme.ink} radius={[8, 8, 8, 8]} maxBarSize={22} />
-                    <Bar dataKey="expense" name="支出" fill={chartTheme.muted} radius={[8, 8, 8, 8]} maxBarSize={22} />
+                    <Bar dataKey="income" name="收入" fill={barColors[0]} radius={chartTheme.barRadius} maxBarSize={chartTheme.barWidth} />
+                    <Bar dataKey="expense" name="支出" fill={barColors[1]} radius={chartTheme.barRadius} maxBarSize={chartTheme.barWidth} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
