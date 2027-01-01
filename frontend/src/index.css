@@ -24,6 +24,16 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background: rgb(var(--canvas));
+  /* Like an app: the text on the page cannot be selected (the user asked for this on 2027-01-02). */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* What is typed can be, or a typo is hard to correct. An iPhone needs this: a field there can take over "none" and stop working. */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 #root {
