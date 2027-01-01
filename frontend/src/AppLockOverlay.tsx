@@ -137,12 +137,23 @@ export function AppLockScreen({
           />
         )}
         <form className="mt-7 space-y-4" onSubmit={submitPassword}>
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="財務居"
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
           <label className="block space-y-2">
             <span className="sr-only">解鎖密碼</span>
             <div className="relative">
               <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
               <Input
                 className="pl-10"
+                name="password"
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}

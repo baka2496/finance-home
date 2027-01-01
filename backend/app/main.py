@@ -24,6 +24,7 @@ from fastapi import (
     HTTPException,
     Query,
     Request,
+    Response,
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
@@ -289,6 +290,12 @@ PUBLIC_API_PATHS = frozenset(
 )
 _automation_lock = threading.Lock()
 AUTH_TOKEN_TTL_SECONDS = int(os.getenv("FINANCE_AUTH_TTL_SECONDS", str(30 * 24 * 60 * 60)))
+# Silently roll a valid session forward once it is at least 1 day old so active
+# users never get logged out after 30 days, while fresh logins keep their exact expiry.
+AUTH_TOKEN_REFRESH_AFTER_SECONDS = int(
+    os.getenv("FINANCE_AUTH_REFRESH_AFTER_SECONDS", str(24 * 60 * 60))
+)
+REFRESHED_AUTH_HEADER = "X-Refreshed-Auth-Token"
 DEFAULT_ALLOWED_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 configured_origins = [
     item.strip().rstrip("/")
@@ -380,6 +387,20 @@ def valid_auth_token(token: str) -> bool:
     return _valid_auth_payload(token) is not None
 
 
+def _should_refresh_auth_payload(payload: dict[str, Any], now: float | None = None) -> bool:
+    current = time.time() if now is None else now
+    remaining = int(payload["exp"]) - current
+    refresh_after = min(AUTH_TOKEN_REFRESH_AFTER_SECONDS, max(1, AUTH_TOKEN_TTL_SECONDS // 2))
+    return 0 < remaining <= AUTH_TOKEN_TTL_SECONDS - refresh_after
+
+
+def _refresh_token_if_due(payload: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
+    if not payload or not _should_refresh_auth_payload(payload):
+        return None, payload
+    fresh_token = create_auth_token()
+    return fresh_token, _valid_auth_payload(fresh_token)
+
+
 app = FastAPI(
     title="個人財務分析工具",
     version="1.0.0",
@@ -389,6 +410,7 @@ app = FastAPI(
 
 @app.middleware("http")
 async def protect_cloud_api(request: Request, call_next):
+    refreshed_token: str | None = None
     if (
         auth_required()
         and request.method != "OPTIONS"
@@ -402,9 +424,14 @@ async def protect_cloud_api(request: Request, call_next):
             )
         authorization = request.headers.get("Authorization", "")
         token = authorization.removeprefix("Bearer ").strip() if authorization.startswith("Bearer ") else ""
-        if not valid_auth_token(token):
+        payload = _valid_auth_payload(token)
+        if payload is None:
             return JSONResponse({"detail": "登入已失效，請重新登入"}, status_code=401)
-    return await call_next(request)
+        refreshed_token, _ = _refresh_token_if_due(payload)
+    response = await call_next(request)
+    if refreshed_token and REFRESHED_AUTH_HEADER not in response.headers:
+        response.headers[REFRESHED_AUTH_HEADER] = refreshed_token
+    return response
 
 
 # Added after the login check so it wraps it (the last one added runs first).
@@ -416,6 +443,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REFRESHED_AUTH_HEADER],
 )
 
 DB = Annotated[Session, Depends(get_db)]
@@ -651,16 +679,19 @@ def run_automatic_updates() -> None:
 
 
 @app.get("/api/auth/status")
-def auth_status(request: Request):
+def auth_status(request: Request, response: Response):
     authorization = request.headers.get("Authorization", "")
     token = authorization.removeprefix("Bearer ").strip() if authorization.startswith("Bearer ") else ""
     payload = _valid_auth_payload(token) if auth_required() else None
+    refreshed_token, active_payload = _refresh_token_if_due(payload)
+    if refreshed_token:
+        response.headers[REFRESHED_AUTH_HEADER] = refreshed_token
     expires_at = None
-    if payload:
-        expires_at = datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc).isoformat()
+    if active_payload:
+        expires_at = datetime.fromtimestamp(int(active_payload["exp"]), tz=timezone.utc).isoformat()
     return {
         "required": auth_required(),
-        "authenticated": not auth_required() or payload is not None,
+        "authenticated": not auth_required() or active_payload is not None,
         "session_expires_at": expires_at,
         "data_location": data_location(),
     }

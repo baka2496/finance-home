@@ -128,3 +128,62 @@ def test_website_can_read_a_refused_login(monkeypatch: pytest.MonkeyPatch):
     unconfigured = client.get("/api/accounts", headers={"Origin": origin})
     assert unconfigured.status_code == 503
     assert unconfigured.headers["access-control-allow-origin"] == origin
+
+
+def test_active_session_rolls_forward_after_refresh_window_and_never_refreshes_expired(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """2027-01-02: active users stay signed in without re-typing passwords every 30 days."""
+    configure_hosted_auth(monkeypatch)
+    now = 1_800_000_000
+    monkeypatch.setattr(main_module.time, "time", lambda: now)
+    client = TestClient(main_module.app)
+    origin = main_module.DEFAULT_ALLOWED_ORIGINS[0]
+
+    login = client.post("/api/auth/login", json={"password": "test-password"})
+    token = login.json()["token"]
+    initial_exp = login.json()["session_expires_at"]
+
+    # Immediately after login (< 1 day): no rotation yet
+    early = client.get("/api/auth/status", headers={"Authorization": f"Bearer {token}", "Origin": origin})
+    assert early.status_code == 200
+    assert main_module.REFRESHED_AUTH_HEADER not in early.headers
+    assert early.json()["session_expires_at"] == initial_exp
+
+    # 2 days later (still well within 30-day TTL): /api/auth/status rolls forward and exposes header
+    now += 2 * 24 * 60 * 60
+    refreshed_status = client.get(
+        "/api/auth/status",
+        headers={"Authorization": f"Bearer {token}", "Origin": origin},
+    )
+    assert refreshed_status.status_code == 200
+    new_token = refreshed_status.headers.get(main_module.REFRESHED_AUTH_HEADER)
+    assert new_token and new_token != token
+    assert refreshed_status.json()["session_expires_at"] > initial_exp
+    assert main_module.REFRESHED_AUTH_HEADER in refreshed_status.headers.get("access-control-expose-headers", "")
+
+    # Protected API calls also silently roll forward aged tokens
+    refreshed_api = client.get(
+        "/api/accounts",
+        headers={"Authorization": f"Bearer {token}", "Origin": origin},
+    )
+    assert refreshed_api.status_code == 200
+    assert refreshed_api.headers.get(main_module.REFRESHED_AUTH_HEADER)
+
+    # New rolled token works cleanly and does not immediately rotate again
+    with_new = client.get(
+        "/api/auth/status",
+        headers={"Authorization": f"Bearer {new_token}", "Origin": origin},
+    )
+    assert with_new.status_code == 200
+    assert with_new.json()["authenticated"] is True
+    assert main_module.REFRESHED_AUTH_HEADER not in with_new.headers
+
+    # Past 30-day expiry: fail closed, never refresh
+    now += main_module.AUTH_TOKEN_TTL_SECONDS + 60
+    expired_api = client.get("/api/accounts", headers={"Authorization": f"Bearer {new_token}"})
+    assert expired_api.status_code == 401
+    assert main_module.REFRESHED_AUTH_HEADER not in expired_api.headers
+    expired_status = client.get("/api/auth/status", headers={"Authorization": f"Bearer {new_token}"})
+    assert expired_status.json()["authenticated"] is False
+    assert main_module.REFRESHED_AUTH_HEADER not in expired_status.headers

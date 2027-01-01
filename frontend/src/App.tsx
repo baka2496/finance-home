@@ -565,12 +565,23 @@ function LoginScreen() {
             icon={<ScanFace size={40} strokeWidth={1.6} />} label="用 Face ID 登入" onClick={() => void submitFace()} />
         )}
         <form className="mt-7 space-y-4" onSubmit={submit}>
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value="財務居"
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
           <label className="block space-y-2">
             <span className="sr-only">登入密碼</span>
             <div className="relative">
               <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
               <Input
                 className="pl-10"
+                name="password"
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
