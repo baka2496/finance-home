@@ -66,6 +66,8 @@ it("shows the login form immediately in a cloud build without a token", () => {
   showApp();
 
   expect(screen.getByRole("heading", { name: "登入財務居" })).toBeTruthy();
+  expect(document.querySelector('input[autocomplete="username"]')).toBeTruthy();
+  expect(document.querySelector('input[autocomplete="current-password"]')).toBeTruthy();
   expect(screen.queryByText("正在確認登入狀態…")).toBeNull();
   expect(vi.mocked(api).mock.calls.some(([path]) => path === "/auth/status")).toBe(false);
 });

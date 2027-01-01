@@ -31,6 +31,8 @@ export function resolveAuthGate(status: AuthStatus, cloudAuthExpected: boolean):
   return "authenticated";
 }
 
+export const REFRESHED_AUTH_HEADER = "X-Refreshed-Auth-Token";
+
 export function getAuthToken() {
   return localStorage.getItem(AUTH_TOKEN_KEY) || "";
 }
@@ -38,6 +40,12 @@ export function getAuthToken() {
 export function setAuthToken(token: string) {
   localStorage.setItem(AUTH_TOKEN_KEY, token);
   window.dispatchEvent(new Event("finance:auth-changed"));
+}
+
+/** Silently rolls the saved token forward when the backend extends an active session. */
+export function refreshStoredAuthToken(token: string, expectedCurrent: string) {
+  if (!token || !expectedCurrent || getAuthToken() !== expectedCurrent) return;
+  localStorage.setItem(AUTH_TOKEN_KEY, token);
 }
 
 export function clearAuthToken() {
@@ -100,6 +108,8 @@ async function apiResponse(
     ) clearAuthToken();
     throw new ApiError(response.status, message);
   }
+  const refreshed = response.headers.get(REFRESHED_AUTH_HEADER)?.trim();
+  if (refreshed && token) refreshStoredAuthToken(refreshed, token);
   return response;
 }
 
