@@ -34,4 +34,4 @@ function run(cmd, args, cwd = frontendDir) {
 
 run("npm", ["run", "build"]);
 run("npx", ["wrangler", "deploy", "--config", "../wrangler.jsonc"]);
-run("node", ["scripts/verify-cloudflare-deploy.mjs"]);
+run("node", ["scripts/verify-cloudflare-deploy.mjs", "--built=dist/index.html"]);
