@@ -6,6 +6,75 @@ import { describe, expect, it } from "vitest";
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
+function paeth(a: number, b: number, c: number) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+function pngOpticalMetrics(file: string) {
+  const png = readFileSync(file);
+  const chunks: Buffer[] = [];
+  let colourType = 0;
+  let width = 0;
+  let height = 0;
+  for (let at = 8; at < png.length; ) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString("ascii", at + 4, at + 8);
+    if (type === "IHDR") {
+      width = png.readUInt32BE(at + 8);
+      height = png.readUInt32BE(at + 12);
+      colourType = png[at + 8 + 9];
+    }
+    if (type === "IDAT") chunks.push(png.subarray(at + 8, at + 8 + length));
+    at += 12 + length;
+  }
+  const bpp = colourType === 6 ? 4 : 3;
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * bpp;
+  const pixels = new Uint8Array(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const srcOff = y * (stride + 1) + 1;
+    const dstOff = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[srcOff + i];
+      const a = i >= bpp ? pixels[dstOff + i - bpp] : 0;
+      const b = y > 0 ? pixels[dstOff - stride + i] : 0;
+      const c = y > 0 && i >= bpp ? pixels[dstOff - stride + i - bpp] : 0;
+      pixels[dstOff + i] =
+        (filter === 0 ? x : filter === 1 ? x + a : filter === 2 ? x + b : filter === 3 ? x + ((a + b) >> 1) : x + paeth(a, b, c)) & 0xff;
+    }
+  }
+  const bgR = pixels[0], bgG = pixels[1], bgB = pixels[2];
+  let wSum = 0, xSum = 0, ySum = 0;
+  let minX = width, maxX = -1, minY = height, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = (y * width + x) * bpp;
+      const dist = Math.hypot(pixels[o] - bgR, pixels[o + 1] - bgG, pixels[o + 2] - bgB);
+      if (dist > 18) {
+        const w = dist - 18;
+        wSum += w;
+        xSum += x * w;
+        ySum += y * w;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return {
+    optX: (xSum / wSum / width) * 100,
+    optY: (ySum / wSum / height) * 100,
+    fillW: ((maxX - minX) / width) * 100,
+    fillH: ((maxY - minY) / height) * 100,
+  };
+}
+
 function pngMeta(file: string) {
   const png = readFileSync(file);
   const chunks: Buffer[] = [];
@@ -87,6 +156,16 @@ describe("app icon", () => {
     expect(Math.min(light.r, light.g, light.b)).toBeGreaterThan(230);
     expect(Math.max(dark.r, dark.g, dark.b)).toBeLessThan(30);
     expect(sources["index.html"].indexOf('rel="apple-touch-icon"')).toBeLessThan(sources["index.html"].indexOf("<script>"));
+
+    // 2027-01-02: user noticed bbox-centered cursive icons drift visually to the left because
+    // the thin trailing tail of "g" offsets the heavier uppercase letter. Enforce optical centering.
+    const metrics = pngOpticalMetrics(join(root, "public", "finance-home-fg-touch-icon.png"));
+    expect(metrics.optX).toBeGreaterThanOrEqual(48);
+    expect(metrics.optX).toBeLessThanOrEqual(52);
+    expect(metrics.optY).toBeGreaterThanOrEqual(48);
+    expect(metrics.optY).toBeLessThanOrEqual(52);
+    expect(metrics.fillH).toBeGreaterThanOrEqual(66);
+    expect(metrics.fillH).toBeLessThanOrEqual(78);
   });
 
   // 2026-12-24: the README showed the July cover drawing where the icon belongs.
