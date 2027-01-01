@@ -51,12 +51,16 @@ describe("app icon", () => {
     expect(sources["App.tsx"]).toContain("<AppLogo ");
   });
 
-  // 2027-01-01: dark browser tabs used to show an opaque white box around the favicon.
-  it("uses transparent-background favicons for both light and dark browser tabs", () => {
+  // 2027-01-01: dark browser tabs used to show an opaque white box around the favicon,
+  // and an un-media'd third <link rel="icon"> after media="(prefers-color-scheme: dark)" overrode dark tabs in Chrome.
+  it("uses transparent-background favicons for both light and dark browser tabs without an overriding fallback", () => {
     for (const file of ["finance-home-fg-favicon-32.png", "finance-home-fg-favicon-dark-32.png"]) {
       expect(pngFirstPixelAlpha(join(root, "public", file)), file).toBe(0);
     }
-    expect(sources["theme.ts"]).toContain("/finance-home-fg-favicon-dark-32.png");
+    const iconLinks = sources["index.html"].match(/<link[^>]+rel="icon"[^>]*>/g) ?? [];
+    expect(iconLinks).toHaveLength(2);
+    expect(iconLinks[0]).toContain('media="(prefers-color-scheme: light)"');
+    expect(iconLinks[1]).toContain('media="(prefers-color-scheme: dark)"');
   });
 
   // 2026-12-24: the README showed the July cover drawing where the icon belongs.

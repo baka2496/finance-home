@@ -15,10 +15,6 @@ export function applyTheme(theme: AppTheme) {
   document.documentElement.style.colorScheme = theme;
   document.documentElement.style.backgroundColor = canvas;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", canvas);
-  document.querySelector<HTMLLinkElement>('link[data-theme-favicon]')?.setAttribute(
-    "href",
-    theme === "dark" ? "/finance-home-fg-favicon-dark-32.png" : "/finance-home-fg-favicon-32.png",
-  );
   // The iPhone status bar style is left alone (always "black-translucent" in index.html):
   // iOS reads it only when the app is added to the home screen.
 }
