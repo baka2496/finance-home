@@ -60,7 +60,7 @@ export default function TransactionCorrection({ transaction, onClose, onSaved }:
         <div className="text-sm">
           <p className="font-semibold">{preview.before.description} → {preview.after.excluded ? "已排除" : preview.after.description}</p>
           <p className="mt-2 text-slate-500">日期：{preview.before.transaction_date} → {preview.after.transaction_date}</p>
-          <p className="mt-2">收支記錄（TWD）：{money(preview.cashflow_before)} → {money(preview.cashflow_after)}</p>
+          <p className="mt-2">收支記錄：{money(preview.cashflow_before)} → {money(preview.cashflow_after)}</p>
           <p className="mt-2">帳戶餘額：{preview.balance_before === null ? "尚無餘額" : money(preview.balance_before, preview.account_currency)} → {preview.balance_after === null ? "不變" : money(preview.balance_after, preview.account_currency)}</p>
           <p className="mt-3 text-amber-700">{preview.balance_note}</p>
         </div>

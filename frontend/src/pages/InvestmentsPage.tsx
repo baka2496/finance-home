@@ -642,20 +642,18 @@ export default function InvestmentsPage() {
         <>
       <FigureRow label="投資摘要" className="figure-list sm:grid-cols-3">
         <Figure
-          layout="row"
           icon={<LineChart size={18} />}
           iconTone="accent"
-          label="現貨與股票市值（折合 TWD）"
+          label="現貨與股票市值（折合台幣）"
           caption="市值"
           value={money(totalValue)}
           subtext={<><Layers size={12} className="mr-1 inline" aria-hidden="true" />{positions.data?.length || 0}{totals.futures ? <> · <Zap size={12} className="mx-0.5 inline" aria-hidden="true" />{totals.futures}</> : null}<span className="sr-only"> 項持倉</span></>}
         />
-        <Figure layout="row" icon={<Coins size={18} />} iconTone="slate" label="現貨與股票成本（折合 TWD）" caption="成本" value={money(totalCost)} />
+        <Figure icon={<Coins size={18} />} iconTone="slate" label="現貨與股票成本（折合台幣）" caption="成本" value={money(totalCost)} />
         <Figure
-          layout="row"
           icon={totalProfit >= 0 ? <TrendingUp size={18} /> : <TrendingDown size={18} />}
           iconTone={totalProfit >= 0 ? "green" : "red"}
-          label="未實現損益（折合 TWD）"
+          label="未實現損益（折合台幣）"
           caption="未實現損益"
           value={money(totalProfit)}
           tone={totalProfit >= 0 ? "positive" : "negative"}

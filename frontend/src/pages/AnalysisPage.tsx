@@ -2,19 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
   AlertTriangle,
-  Check,
   RotateCcw,
   CheckCircle2,
   CircleHelp,
   EyeOff,
-  Lightbulb,
   Pencil,
-  PieChart as PieChartIcon,
   Plus,
-  Repeat2,
   ShoppingBag,
   Trash2,
-  TrendingUp,
   Undo2,
 } from "lucide-react";
 import {
@@ -35,8 +30,9 @@ import { taipeiMonthInputValue } from "../date";
 import { Appear, Swap } from "../motion";
 import { ownerFilterLabels, useOwnerFilter } from "../ownerFilter";
 import type { Account, Category, Dashboard, HealthScore, IgnoredRecurringExpense, RecurringExpenseDefinition, SpendingAnalysis } from "../types";
-import { Amount, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormActions, FormOptions, Input, MonthInput, PageHeader, Select, Skeleton, money, number } from "../ui";
-import { useChartTheme } from "../chartTheme";
+import { Amount, Button, Card, ChartLegend, Dialog, EmptyState, Field, FormActions, FormOptions, Input, MonthInput, PageHeader, Select, SectionTitle, Skeleton, money, number } from "../ui";
+import { BAR_SHAPE, useChartTheme } from "../chartTheme";
+import { compactAmount, monthLabel as shortMonth } from "../netWorthTrend";
 import { useCategoryColors } from "../categoryIcons";
 
 const recurringPresets = ["房貸", "車貸", "信貸", "學貸", "房租", "保險", "健身房月費", "手機費", "網路費", "訂閱服務"];
@@ -313,19 +309,16 @@ export default function AnalysisPage() {
           </Card>
 
           <Card className="mt-3 p-4 sm:mt-4 sm:p-6">
-            <div className="flex items-center gap-3 sm:justify-between">
-              <div className="flex shrink-0 items-center gap-3">
-                <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><PieChartIcon size={18} /></div>
-                <div className="sr-only">
-                  <h2>本月消費分布</h2>
-                  <p>{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
-                </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="shrink-0">
+                <SectionTitle>消費分布</SectionTitle>
+                <p className="sr-only">{monthLabel} · {ownerFilterLabels[ownerFilter]}</p>
               </div>
-              <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:items-end">
-                <label className="block min-w-0 flex-1 sm:flex-none">
+              <div className="flex min-w-0 items-center gap-2 sm:items-end">
+                <label className="block min-w-0">
                   <span className="sr-only">查看月份</span>
                   <MonthInput
-                    className="w-full sm:w-44"
+                    className="w-40 sm:w-44"
                     value={selectedMonth}
                     onChange={(event) => setSelectedMonth(event.target.value || taipeiMonthInputValue())}
                   />
@@ -344,7 +337,7 @@ export default function AnalysisPage() {
             {spending.isError && !spending.data ? (
               <div className="mt-3 text-center">
                 <AlertTriangle size={22} className="mx-auto text-amber-700" aria-hidden="true" />
-                <p className="sr-only">這個月份的消費資料載入失敗。目前不會顯示 TWD 0，以免誤以為沒有消費。</p>
+                <p className="sr-only">這個月份的消費資料載入失敗。目前不會顯示 0 元，以免誤以為沒有消費。</p>
                 <Button className="mx-auto mt-2" variant="secondary" icon={<RotateCcw size={19} />} label="重新載入" onClick={() => spending.refetch()} />
               </div>
             ) : spending.isPending ? (
@@ -380,7 +373,7 @@ export default function AnalysisPage() {
                             portal={spendingTooltipHost}
                             isAnimationActive={false}
                             wrapperStyle={{ width: "100%", whiteSpace: "normal", pointerEvents: "none" }}
-                            contentStyle={{ borderRadius: 8, borderColor: chartTheme.grid, backgroundColor: "#fafaf8", whiteSpace: "normal", overflowWrap: "anywhere" }}
+                            contentStyle={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
                             itemStyle={{ overflowWrap: "anywhere" }}
                             formatter={(value) => money(Number(value))}
                           />
@@ -429,12 +422,10 @@ export default function AnalysisPage() {
           </Card>
 
           <Card className="mt-3 p-4 sm:mt-4 sm:p-6">
-            {/* One row: icon, monthly total, then the two buttons (2026-12-19: no loose button row). */}
+            {/* One row: name and monthly total, then the two buttons (2026-12-19: no loose button row). */}
             <div className="flex items-center gap-2.5">
-              <div className="shrink-0 rounded-xl bg-accent-soft p-2.5 text-accent"><Repeat2 size={18} /></div>
-              <h2 className="sr-only">每月固定花費</h2>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs text-slate-500"><span aria-hidden="true">每月固定花費</span><span className="sr-only">預估每月固定支出</span></p>
+                <SectionTitle>每月固定花費</SectionTitle>
                 <p className="truncate font-display text-xl font-semibold tracking-tight text-slate-800">{spending.data ? <Amount value={money(spending.data.estimated_recurring_total || 0)} /> : "—"}</p>
               </div>
               <Button variant="secondary" icon={<EyeOff size={19} />} label={`已忽略／停用${ignoredRecurring.data?.length ? ` ${ignoredRecurring.data.length}` : ""}`} badge={ignoredRecurring.data?.length || undefined} onClick={() => setIgnoredRecurringOpen(true)} />
@@ -507,7 +498,7 @@ export default function AnalysisPage() {
                 ))}
               </div>
             ) : (
-              // Nothing yet: the row above already shows TWD 0 and its own + (no second big icon and + here).
+              // Nothing yet: the row above already shows 0 and its own + (no second big icon and + here).
               <p className="sr-only">還沒有辨識到固定花費。可以自行建立房貸、車貸、信貸、月費與訂閱；交易重複出現後也會自動辨識。</p>
             )}
             <p className="sr-only">固定花費僅供每月預估，不會直接扣款。確認後會持續保留；實際消費匯入時標示「當月已發生」。停用或忽略不會刪除交易。</p>
@@ -577,7 +568,7 @@ export default function AnalysisPage() {
               </Field>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="每月金額（TWD）">
+                  <Field label="每月金額（台幣）">
                     <Input
                       type="number"
                       inputMode="decimal"
@@ -653,19 +644,18 @@ export default function AnalysisPage() {
           <div className={`mt-3 grid items-start gap-3 sm:mt-4 sm:gap-4 ${recommendations.length ? "xl:grid-cols-[1.25fr_.75fr]" : ""}`}>
             <Card className="p-4 sm:p-6">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-accent-soft p-2.5 text-accent"><TrendingUp size={18} /></div>
-                <h2 className="sr-only">現金流趨勢</h2>
-                <ChartLegend className="ml-auto" items={[{ name: "收入", color: chartTheme.ink }, { name: "支出", color: chartTheme.muted }]} />
+                <SectionTitle>現金流趨勢</SectionTitle>
+                <ChartLegend className="ml-auto" items={[{ name: "收入", color: chartTheme.incomeBar }, { name: "支出", color: chartTheme.expenseBar }]} />
               </div>
               <div className="mt-3 h-[200px] sm:h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={dashboard.data?.cashflow_trend || []} accessibilityLayer={false}>
-                    <CartesianGrid vertical={false} stroke={chartTheme.grid} strokeDasharray="4 4" />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                    <YAxis width={70} tickLine={false} axisLine={false} tickFormatter={(value) => `${value / 1000}k`} />
-                    <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: "rgba(17, 17, 17, .05)" }} />
-                    <Bar dataKey="income" name="收入" fill={chartTheme.ink} radius={[5, 5, 0, 0]} maxBarSize={34} />
-                    <Bar dataKey="expense" name="支出" fill={chartTheme.muted} radius={[5, 5, 0, 0]} maxBarSize={34} />
+                    <CartesianGrid vertical={false} stroke={chartTheme.grid} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={shortMonth} />
+                    <YAxis width={56} tickLine={false} axisLine={false} tickFormatter={compactAmount} />
+                    <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: chartTheme.cursor, opacity: 0.25 }} />
+                    <Bar dataKey="income" name="收入" fill={chartTheme.incomeBar} {...BAR_SHAPE} />
+                    <Bar dataKey="expense" name="支出" fill={chartTheme.expenseBar} {...BAR_SHAPE} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -673,10 +663,9 @@ export default function AnalysisPage() {
 
             {/* No advice: no card. An empty one with a shield took 310 px and said nothing. */}
             {recommendations.length > 0 && (
-              <Card className="flex items-start gap-3 p-4 sm:p-6">
-                <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600"><Lightbulb size={18} /></div>
-                <h2 className="sr-only">本月建議</h2>
-                <ul className="min-w-0 flex-1 divide-y divide-slate-100">
+              <Card className="p-4 sm:p-6">
+                <SectionTitle className="mb-1">本月建議</SectionTitle>
+                <ul className="divide-y divide-slate-100">
                   {recommendations.map((item, index) => <li key={index} className="py-2 text-sm leading-6 text-slate-600 first:pt-1.5 last:pb-0">{item}</li>)}
                 </ul>
               </Card>

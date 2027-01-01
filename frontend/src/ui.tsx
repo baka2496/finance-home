@@ -32,7 +32,7 @@ export function Card({
   ...props
 }: HTMLAttributes<HTMLElement>) {
   return (
-    <section {...props} className={cn("card-surface rounded-3xl bg-white shadow-soft", className)}>
+    <section {...props} className={cn("rounded-3xl bg-card", className)}>
       {children}
     </section>
   );
@@ -81,21 +81,29 @@ const figureIconTones = {
   slate: "bg-slate-100 text-slate-600",
 };
 
-/** A large amount with the currency code ("TWD", "USD") shown small and grey in front of the number. */
+/** The name of a part of a page. Always words: an icon alone had to be guessed (2027-01-01). */
+export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
+  return <h2 className={cn("shrink-0 text-[19px] font-bold leading-snug text-ink", className)}>{children}</h2>;
+}
+
+/** A large amount with the currency ("NT$", "USD") a little smaller in front of the number. */
 export function Amount({ value, className }: { value: string; className?: string }) {
-  const match = /^([A-Z]{3,5}) (.*)$/.exec(value);
-  if (!match) return <span className={className}>{value}</span>;
-  const [, currency, digits] = match;
+  // "−NT$1,280": the minus moves next to the digits, a big sign in front of a small mark looked broken.
+  const taiwan = /^([−+]?)NT\$(.*)$/.exec(value);
+  const foreign = /^([A-Z]{3,5}) (.*)$/.exec(value);
+  if (!taiwan && !foreign) return <span className={className}>{value}</span>;
+  const [currency, digits] = taiwan ? ["NT$", `${taiwan[1]}${taiwan[2]}`] : [foreign![1], foreign![2]];
   return (
     <span className={className}>
-      <span className="mr-[0.3em] align-baseline text-[0.5em] font-medium tracking-normal text-slate-400">{currency}</span>
+      <span data-currency className={cn("align-baseline text-[0.6em] font-semibold tracking-normal", taiwan ? "mr-[0.1em]" : "mr-[0.3em]")}>{currency}</span>
       {digits}
     </span>
   );
 }
 
 /**
- * One headline number as a small white tile: tinted icon, its name, large figure, quiet note.
+ * One headline number: tinted icon, its name, a quiet note and the figure. On a phone that is one line
+ * (inside `figure-list` the lines share one card); on a wider screen a small tile.
  * Buttons are icons only, but a number always shows its name (2026-12-22: "29,095" beside a pig said nothing).
  * Pass a 2-5 character `caption` when the full `label` is long; screen readers still get the full one.
  */
@@ -107,7 +115,6 @@ export function Figure({
   tone = "ink",
   icon,
   iconTone = "accent",
-  layout = "stack",
   className,
 }: {
   label: string;
@@ -115,35 +122,20 @@ export function Figure({
   value: ReactNode;
   subtext?: ReactNode;
   tone?: "ink" | "positive" | "negative";
-  icon?: ReactNode;
+  icon: ReactNode;
   iconTone?: keyof typeof figureIconTones;
-  /** "row" puts everything on one line on phones; inside `figure-list` those lines share one card. */
-  layout?: "stack" | "row";
   className?: string;
 }) {
   const tones = { ink: "text-ink", positive: "text-emerald-700", negative: "text-red-600" };
   const name = caption ? <><span aria-hidden="true">{caption}</span><span className="sr-only">{label}</span></> : label;
-  if (layout === "row" && icon) {
-    return (
-      <div className={cn("card-surface flex min-w-0 items-center gap-3 rounded-2xl bg-white px-3.5 py-2.5 shadow-soft sm:items-start sm:p-4", className)} data-figure-layout="row">
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", figureIconTones[iconTone])}>{icon}</span>
-        {/* Phones: name, quiet note and number on one line. Wider: three short lines beside the icon. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:block">
-          <p className="shrink-0 text-[13px] text-slate-500 sm:truncate" data-figure-name>{name}</p>
-          <p className={cn("order-last ml-auto min-w-0 truncate font-display text-lg font-semibold leading-6 tracking-tight tabular-nums sm:ml-0 sm:text-2xl sm:leading-8", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
-          {subtext && <p className="shrink-0 text-xs text-slate-400 sm:truncate">{subtext}</p>}
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className={cn("card-surface flex min-w-0 flex-col justify-center rounded-2xl bg-white px-3.5 py-3 shadow-soft sm:p-4", className)}>
-      <div className="flex min-w-0 items-center gap-2">
-        {icon && <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", figureIconTones[iconTone])}>{icon}</span>}
-        <p className="truncate text-xs text-slate-500 sm:text-[13px]" data-figure-name>{name}</p>
+    <div className={cn("flex min-h-[52px] min-w-0 items-center gap-3 rounded-3xl bg-card px-4 py-2 sm:p-4", className)} data-figure>
+      <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg sm:size-9 sm:rounded-xl", figureIconTones[iconTone])}>{icon}</span>
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 sm:block">
+        <p className="truncate text-base leading-6 text-ink sm:text-[13px] sm:leading-5 sm:text-slate-500" data-figure-name>{name}</p>
+        <p className={cn("row-span-2 truncate text-right font-display text-[17px] font-semibold tabular-nums max-sm:[&_[data-currency]]:text-[1em] sm:text-left sm:text-2xl sm:tracking-tight", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
+        {subtext && <p className="truncate text-xs text-slate-500">{subtext}</p>}
       </div>
-      <p className={cn("mt-1 truncate font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", tones[tone])}>{typeof value === "string" ? <Amount value={value} /> : value}</p>
-      {subtext && <p className="truncate text-xs text-slate-400">{subtext}</p>}
     </div>
   );
 }
@@ -200,7 +192,7 @@ export function Button({
 }) {
   const styles = {
     primary: "bg-forest text-white shadow-sm hover:bg-slate-800",
-    secondary: "bg-white text-slate-700 shadow-soft ring-1 ring-slate-200/70 hover:bg-slate-50",
+    secondary: "bg-white text-slate-700 ring-1 ring-slate-200/70 hover:bg-slate-50",
     ghost: "text-slate-600 hover:bg-slate-100",
     danger: "bg-red-50 text-red-700 hover:bg-red-100",
   };
@@ -236,7 +228,7 @@ export function Input({
   return (
     <input
       className={cn(
-        "h-11 min-w-0 w-full max-w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10",
+        "h-11 min-w-0 w-full max-w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-accent focus:ring-4 focus:ring-accent/10",
         className,
       )}
       type={type}
@@ -373,7 +365,7 @@ function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: O
 }
 
 const pickerIconButton =
-  "flex size-9 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-emerald-500/10";
+  "flex size-9 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-accent/10";
 
 export function DateInput({
   className,
@@ -432,7 +424,7 @@ export function DateInput({
         id={id}
         type="button"
         className={cn(
-          "flex h-11 min-w-0 w-full max-w-full items-center rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10",
+          "flex h-11 min-w-0 w-full max-w-full items-center rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/10",
           disabled && "cursor-not-allowed opacity-50",
           className,
         )}
@@ -482,9 +474,9 @@ export function DateInput({
                 type="button"
                 disabled={unavailable}
                 className={cn(
-                  "relative flex aspect-square items-center justify-center rounded-xl text-sm tabular-nums transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-25",
+                  "relative flex aspect-square items-center justify-center rounded-xl text-sm tabular-nums transition hover:bg-accent-soft focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-25",
                   selected && "bg-accent font-semibold text-white hover:bg-accent",
-                  !selected && isToday && "font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-300",
+                  !selected && isToday && "font-semibold text-accent ring-1 ring-inset ring-accent/40",
                 )}
                 aria-label={`${viewYear}年${viewMonth}月${currentDay}日`}
                 aria-pressed={selected}
@@ -499,7 +491,7 @@ export function DateInput({
           {!required ? (
             <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
           ) : <span />}
-          <button type="button" aria-label="今天" className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50" onClick={() => commit(today)}><CalendarCheck size={19} aria-hidden="true" /></button>
+          <button type="button" aria-label="今天" className="grid size-10 place-items-center rounded-full text-accent hover:bg-accent-soft" onClick={() => commit(today)}><CalendarCheck size={19} aria-hidden="true" /></button>
         </div>
       </PickerPopover>
     </>
@@ -551,7 +543,7 @@ export function MonthInput({
         id={id}
         type="button"
         className={cn(
-          "flex h-11 min-w-0 w-full max-w-full items-center rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10",
+          "flex h-11 min-w-0 w-full max-w-full items-center rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/10",
           disabled && "cursor-not-allowed opacity-50",
           className,
         )}
@@ -594,9 +586,9 @@ export function MonthInput({
                 type="button"
                 disabled={unavailable}
                 className={cn(
-                  "rounded-xl px-2 py-3 text-sm font-medium transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-25",
+                  "rounded-xl px-2 py-3 text-sm font-medium transition hover:bg-accent-soft focus:outline-none focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:opacity-25",
                   selected && "bg-accent text-white hover:bg-accent",
-                  !selected && isCurrent && "text-emerald-700 ring-1 ring-inset ring-emerald-300",
+                  !selected && isCurrent && "text-accent ring-1 ring-inset ring-accent/40",
                 )}
                 aria-pressed={selected}
                 aria-label={`${current}月`}
@@ -611,7 +603,7 @@ export function MonthInput({
           {!required ? (
             <button type="button" aria-label="清除" className="grid size-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100" onClick={() => commit("")}><Eraser size={18} aria-hidden="true" /></button>
           ) : <span />}
-          <button type="button" aria-label="本月" className="grid size-10 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50" onClick={() => commit(currentMonth)}><CalendarCheck size={19} aria-hidden="true" /></button>
+          <button type="button" aria-label="本月" className="grid size-10 place-items-center rounded-full text-accent hover:bg-accent-soft" onClick={() => commit(currentMonth)}><CalendarCheck size={19} aria-hidden="true" /></button>
         </div>
       </PickerPopover>
     </>
@@ -682,7 +674,7 @@ export function Select({
         aria-expanded={open}
         aria-label={typeof props["aria-label"] === "string" ? props["aria-label"] : undefined}
         className={cn(
-          "relative z-10 flex h-11 min-w-0 w-full max-w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50",
+          "relative z-10 flex h-11 min-w-0 w-full max-w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-800 outline-none transition hover:border-slate-300 focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
         onClick={() => setOpen((current) => !current)}
@@ -709,7 +701,7 @@ export function Select({
           motion="drop"
           role="listbox"
           aria-label={typeof props["aria-label"] === "string" ? props["aria-label"] : "選項"}
-          className="absolute inset-x-0 top-full z-40 mt-2 max-h-64 overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
+          className="absolute right-0 top-full z-40 mt-2 max-h-64 w-[max(100%,7.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -730,12 +722,12 @@ export function Select({
                 disabled={option.disabled}
                 className={cn(
                   "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-40",
-                  selected ? "bg-emerald-50 font-semibold text-emerald-800" : "text-slate-700 hover:bg-slate-50",
+                  selected ? "bg-accent-soft font-semibold text-accent" : "text-slate-700 hover:bg-slate-50",
                 )}
                 onClick={() => commit(option.value)}
               >
                 <span className="min-w-0 truncate">{option.label}</span>
-                {selected && <span aria-hidden="true" className="shrink-0 text-emerald-600">✓</span>}
+                {selected && <span aria-hidden="true" className="shrink-0 text-accent">✓</span>}
               </button>
             );
           })}
@@ -813,7 +805,7 @@ export function FormStep({
 /** Optional fields folded behind a "more" (⋯) icon; while folded, the ✓ that follows sits on the same line (index.css). The title is only read out by screen readers. */
 export function FormOptions({ title = "其他設定", children }: { title?: string; children: ReactNode }) {
   return <details className="form-options group min-w-0 border-t border-slate-200 pt-3" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
-    <summary aria-label={title} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [&::-webkit-details-marker]:hidden">
+    <summary aria-label={title} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
       <span className="sr-only">{title}</span>
       <Ellipsis size={20} aria-hidden="true" className="transition group-open:rotate-90" />
     </summary>
@@ -825,7 +817,7 @@ export function FormOptions({ title = "其他設定", children }: { title?: stri
 export function FormActions({ pending = false, disabled = false, label }: {
   onCancel?: () => void; pending?: boolean; disabled?: boolean; label: string;
 }) {
-  return <div className="mobile-safe-actions sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+  return <div className="mobile-safe-actions sticky bottom-0 z-10 -mx-4 flex justify-end gap-2 border-t border-slate-100 bg-card px-4 py-3 sm:-mx-6 sm:px-6">
     <Button type="submit" icon={pending ? <Loader2 size={22} className="animate-spin" /> : <Check size={22} />} label={pending ? "儲存中…" : label} busy={pending} disabled={pending || disabled} className="size-12" />
   </div>;
 }
@@ -911,9 +903,9 @@ function DialogPanel({ title, description, children, onClose, size = "md", hideT
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={cn("motion-sheet flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-white shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
+        className={cn("motion-sheet flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-card shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
       >
-        <div className="z-10 flex shrink-0 items-center gap-1 border-b border-slate-100 bg-white/95 px-4 py-2 backdrop-blur sm:px-6 sm:py-3">
+        <div className="z-10 flex shrink-0 items-center gap-1 border-b border-slate-100 bg-card/95 px-4 py-2 backdrop-blur sm:px-6 sm:py-3">
           <div className="mr-auto min-w-0">
             <h2 id={titleId} className={hideTitle ? "sr-only" : "font-display text-xl font-semibold tracking-tight text-ink"}>{title}</h2>
             {description && <p id={descriptionId} className="sr-only">{description}</p>}
@@ -979,8 +971,8 @@ export function useMediaQuery(query: string) {
 }
 
 /**
- * Page title and buttons. The title is for screen readers only; the buttons move up into the
- * top bar so no page starts with an empty row holding one lonely button (2026-12-19 feedback).
+ * Page title and buttons. Phones show the title large, like iPhone apps; on a computer the sidebar
+ * already marks the page, so it is for screen readers only. The buttons move up into the top bar so no page starts with an empty row holding one lonely button (2026-12-19 feedback).
  */
 export function PageHeader({
   eyebrow,
@@ -997,8 +989,8 @@ export function PageHeader({
   const desktop = useMediaQuery("(min-width: 1024px)");
   const target = slots && desktop !== null ? (desktop ? slots.desktop : slots.mobile) : null;
   return (
-    <header className="contents" data-eyebrow={eyebrow || undefined}>
-      <h1 className="sr-only">{title}</h1>
+    <header className="lg:contents" data-eyebrow={eyebrow || undefined}>
+      <h1 className="-mt-1.5 mb-3.5 ml-1 text-[32px] font-bold leading-tight tracking-tight text-ink lg:sr-only">{title}</h1>
       {description && <p className="sr-only">{description}</p>}
       {action && (target
         ? createPortal(<div className="page-actions flex items-center gap-1.5" data-page-actions="top-bar">{action}</div>, target)
@@ -1017,7 +1009,7 @@ export const APP_LOGO_DARK = "/finance-home-g-icon-dark-192.png";
  */
 export function AppLogo({ className }: { className?: string }) {
   const dark = useDarkMode();
-  return <img src={dark ? APP_LOGO_DARK : APP_LOGO_LIGHT} alt="財務居" data-app-logo={dark ? "dark" : "light"} className={cn("object-cover dark:ring-1 dark:ring-white/10", className)} />;
+  return <img src={dark ? APP_LOGO_DARK : APP_LOGO_LIGHT} alt="財務居" data-app-logo={dark ? "dark" : "light"} className={cn("object-cover dark:ring-1 dark:ring-slate-200", className)} />;
 }
 
 export function MarkedIcon({ icon, mark }: { icon: ReactNode; mark: "plus" | "minus" }) {
@@ -1031,7 +1023,8 @@ export function MarkedIcon({ icon, mark }: { icon: ReactNode; mark: "plus" | "mi
 
 /**
  * Money is written the way Taiwanese bank accounts show it: the currency code, a space,
- * then the number with its sign, e.g. "TWD 12,345", "TWD −1,280", "USD 67,000.00".
+ * then the number with its sign, e.g. "USD 67,000.00". Taiwan dollars are "NT$12,345" / "−NT$1,280"
+ * (since 2027-01-01: the code "TWD" stood 17 times on the overview).
  * `signed` adds "+" to positive amounts; only use it where colour does not already show the direction.
  */
 export const money = (value: number, currency = "TWD", options: { signed?: boolean } = {}) => {
@@ -1047,6 +1040,7 @@ export const money = (value: number, currency = "TWD", options: { signed?: boole
   }
   const digits = new Intl.NumberFormat("zh-TW", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(amount));
   const sign = amount < 0 ? "−" : options.signed && amount > 0 ? "+" : "";
+  if (code === "TWD") return `${sign}NT$${digits}`;
   return `${code} ${sign}${digits}`;
 };
 

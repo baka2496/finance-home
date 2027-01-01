@@ -136,13 +136,12 @@ function resizeProfileAvatar(file: File): Promise<string> {
   });
 }
 
-/** The mobile header shows which page you are on as its icon, not as a word. */
-function CurrentPageIcon() {
+/** The top bar on a computer names pages that have no owner menu there. Phones show the page's own big title. */
+function CurrentPageName() {
   const location = useLocation();
   const item = [...primaryNavigation, ...secondaryNavigation].find(({ to }) => to === "/" ? location.pathname === "/" : location.pathname.startsWith(to));
   if (!item) return null;
-  const Icon = item.icon;
-  return <span key={item.to} className="grid size-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent max-[359px]:hidden" data-current-page={item.to}><Icon size={18} aria-hidden="true" /><span className="sr-only">{item.label}</span></span>;
+  return <p className="text-lg font-bold text-ink" aria-hidden="true">{item.label}</p>;
 }
 
 function useShowGlobalOwnerFilter() {
@@ -176,25 +175,34 @@ function GlobalOwnerBar({ actionsRef }: { actionsRef: (element: HTMLDivElement |
 
   return (
     <div className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-3 border-b border-slate-200/80 bg-canvas/90 px-10 backdrop-blur lg:flex">
-      {show ? <GlobalOwnerSelect /> : <CurrentPageIcon />}
+      {show ? <GlobalOwnerSelect /> : <CurrentPageName />}
       {show && <p className="sr-only">會套用到總覽、帳戶、交易、投資持倉與財務分析。</p>}
       <div ref={actionsRef} className="flex items-center gap-2" data-page-actions-slot="desktop" />
     </div>
   );
 }
 
-function MobileQuickActions() {
+/** The four main pages and + within thumb's reach. Analysis and Settings stay in the ☰ menu. */
+function MobileTabBar() {
   const navigate = useNavigate();
-
+  const [home, accounts, transactions, investments] = primaryNavigation;
   return (
-    <div className="mobile-quick-actions fixed right-4 z-40 lg:hidden">
+    <div className="mobile-tab-bar lg:hidden">
+      <nav className="mobile-tab-bar-pages" aria-label="主要頁面">
+        {[home, transactions, investments, accounts].map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === "/"}>
+            <item.icon size={22} aria-hidden="true" />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
       <button
         type="button"
         aria-label="新增交易"
-        className="grid size-14 place-items-center rounded-full bg-accent text-white shadow-lift transition active:scale-95"
+        className="grid size-[58px] place-items-center rounded-full bg-accent text-white shadow-lg transition active:scale-95"
         onClick={() => navigate("/transactions?quick=expense")}
       >
-        <Plus size={25} />
+        <Plus size={26} />
       </button>
     </div>
   );
@@ -248,13 +256,13 @@ function Sidebar({
       )}
       <aside
         className={cn(
-          "app-sidebar fixed inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200/70 bg-white/85 text-ink backdrop-blur-xl transition-all duration-300",
+          "app-sidebar fixed inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200/70 bg-card/85 text-ink backdrop-blur-xl transition-all duration-300",
           compact ? "lg:w-[86px]" : "lg:w-[250px]",
           mobileOpen ? "visible w-[270px] translate-x-0" : "invisible w-[270px] -translate-x-full lg:visible lg:translate-x-0",
         )}
       >
         <div className="flex h-24 items-center gap-3 px-6">
-          <AppLogo className="size-11 shrink-0 rounded-[14px] shadow-soft" />
+          <AppLogo className="size-11 shrink-0 rounded-[14px]" />
           {!compact && (
             <div className="min-w-0">
               <div className="text-lg font-bold tracking-wide">財務居</div>
@@ -494,8 +502,8 @@ function LoginScreen() {
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10">
       <div className="absolute inset-0 bg-[url('/finance-home-cover.webp')] bg-cover bg-center opacity-25" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/25 via-white/55 to-canvas" />
-      <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-7 shadow-2xl backdrop-blur sm:p-9">
+      <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/65 to-canvas" />
+      <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-card/90 p-7 shadow-2xl backdrop-blur sm:p-9">
         <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />
         <div className="mt-5 text-center">
           <h1 className="sr-only">登入財務居</h1>
@@ -570,7 +578,7 @@ function LoginScreen() {
 function AuthCheckingScreen({ slow = false }: { slow?: boolean }) {
   return (
     <div className="grid min-h-screen place-items-center bg-canvas px-4">
-      <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-600 shadow-card">
+      <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-card px-5 py-4 text-sm text-slate-600">
         <RefreshCw className="animate-spin text-forest" size={18} />
         <span className="sr-only">{slow ? "雲端連線較慢，正在繼續確認…" : "正在確認登入狀態…"}</span>
       </div>
@@ -581,7 +589,7 @@ function AuthCheckingScreen({ slow = false }: { slow?: boolean }) {
 function AuthUnavailableScreen({ configurationError = false }: { configurationError?: boolean }) {
   return (
     <div className="grid min-h-screen place-items-center bg-canvas px-4">
-      <div className="max-w-md rounded-3xl border border-amber-200 bg-white p-7 text-center shadow-card">
+      <div className="max-w-md rounded-3xl border border-amber-200 bg-card p-7 text-center">
         <LockKeyhole className="mx-auto text-amber-600" size={28} />
         <h1 className="mt-4 font-display text-xl font-semibold tracking-tight text-ink">
           {configurationError ? "登入保護設定不一致" : "暫時無法確認登入狀態"}
@@ -602,7 +610,7 @@ function PublicInfoPage({ kind }: { kind: "privacy" | "terms" }) {
 
   return (
     <div className="min-h-screen bg-canvas px-4 py-10 text-slate-700 sm:px-6">
-      <main className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-10">
+      <main className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-card p-6 sm:p-10">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-6">
           <AppLogo className="size-12 rounded-2xl" />
           <div>
@@ -776,22 +784,21 @@ function FinanceApp({ session }: { session: AuthStatus }) {
           onLockNow={lockNow}
         />
         <div className={cn("transition-all duration-300", compact ? "lg:pl-[86px]" : "lg:pl-[250px]")}>
-          <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
+          <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2 bg-canvas/90 px-4 backdrop-blur lg:hidden">
             <button
-              className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"
+              className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl text-slate-700"
               onClick={() => setMobileOpen(true)}
               aria-label="開啟導覽選單"
             >
               <Menu size={20} />
             </button>
-            <CurrentPageIcon />
             <div className="ml-auto flex items-center gap-1.5">
               <div ref={setMobileActions} className="flex items-center gap-1.5" data-page-actions-slot="mobile" />
               {showGlobalOwnerFilter && <GlobalOwnerSelect compact />}
               {session.required && (
                 <button
                   type="button"
-                  className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 max-[349px]:hidden"
                   onClick={lockNow}
                   aria-label="立即上鎖"
                 >
@@ -817,7 +824,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
             </PageActionSlotsContext.Provider>
           </main>
         </div>
-        <MobileQuickActions />
+        <MobileTabBar />
       </div>
       {locked ? (
         <AppLockScreen onUnlock={unlock} onLogOut={logOut} />

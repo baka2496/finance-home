@@ -43,7 +43,7 @@ describe("net worth trend helpers", () => {
     expect(shortDate(series[3].ts)).toBe("12/1");
     expect(compactAmount(102370)).toBe("10.2萬");
     expect(compactAmount(130000)).toBe("13萬");
-    expect(compactAmount(8500)).toBe("8.5k");
+    expect(compactAmount(8500)).toBe("8,500");
     expect(compactAmount(-12000)).toBe("-1.2萬");
   });
 });

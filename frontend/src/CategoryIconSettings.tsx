@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { api } from "./api";
-import { CATEGORY_ICON_GROUPS, CategoryBadge, categoryColors } from "./categoryIcons";
+import { CATEGORY_ICON_GROUPS, CategoryBadge, ON_TILE, categoryColors } from "./categoryIcons";
 import { useChartTheme } from "./chartTheme";
 import type { Category } from "./types";
 import { Card, Dialog, cn } from "./ui";
@@ -61,13 +61,13 @@ export default function CategoryIconSettings({ categories }: { categories: Categ
                         aria-pressed={selected}
                         className={cn(
                           "relative grid aspect-square place-items-center rounded-xl transition active:scale-95 disabled:opacity-60",
-                          selected ? "ring-2 ring-offset-1" : "hover:brightness-95",
+                          selected ? `${ON_TILE} ring-2 ring-offset-2 ring-offset-surface` : "bg-slate-100 text-slate-700 hover:bg-slate-200/70",
                         )}
-                        style={{ background: `${tint}1f`, color: tint, ...(selected ? { ["--tw-ring-color" as string]: tint } : {}) }}
+                        style={selected ? { backgroundColor: tint, ["--tw-ring-color" as string]: tint } : undefined}
                       >
                         <Icon size={20} />
                         {selected && (
-                          <span className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full text-white" style={{ background: tint }}>
+                          <span className={cn("absolute -right-1 -top-1 grid size-4 place-items-center rounded-full", ON_TILE)} style={{ background: tint }}>
                             <Check size={11} strokeWidth={3} />
                           </span>
                         )}

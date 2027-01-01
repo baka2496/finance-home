@@ -63,7 +63,7 @@ export default function OfflineScreen({ checking }: { checking: boolean }) {
           <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1" role="group" aria-label="交易類型">
             {([["expense", "支出", ExpenseIcon, "text-red-600"], ["income", "收入", IncomeIcon, "text-emerald-600"]] as const).map(([value, label, Icon, tone]) => (
               <Button key={value} variant="ghost" icon={<Icon size={22} strokeWidth={2.5} />} label={label} aria-pressed={kind === value} disabled={pending}
-                className={`h-12 w-full rounded-xl ${tone} ${kind === value ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 dark:opacity-60"}`} onClick={() => setKind(value)} />
+                className={`h-12 w-full rounded-xl ${tone} ${kind === value ? "bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-300/70" : "opacity-40 dark:opacity-60"}`} onClick={() => setKind(value)} />
             ))}
           </div>
           <Swap id={kind} resize>

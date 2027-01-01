@@ -11,11 +11,15 @@ import { type ReactNode, useState } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Minus, Plus } from "lucide-react";
+import resolveConfig from "tailwindcss/resolveConfig";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// @ts-expect-error -- the Tailwind config is plain JavaScript without types
+import tailwindConfig from "../tailwind.config.js";
 import QuickTransactionForm from "./QuickTransactionForm";
 import { INCOME_TINT, categoryColors } from "./categoryIcons";
 import { chartThemeFor } from "./chartTheme";
 import { ExpenseIcon, IncomeIcon } from "./flowIcons";
+import { palette } from "./palette";
 import { APP_LOGO_DARK, APP_LOGO_LIGHT, AppLogo, Button, PageActionSlotsContext, PageHeader } from "./ui";
 import type { Account, Category } from "./types";
 
@@ -123,7 +127,7 @@ describe("icons can be understood without words", () => {
     const badge = screen.getByRole("button", { name: "餐飲" }).querySelector("[data-category-icon]") as HTMLElement;
     const expected = categoryColors(categories, chartThemeFor("light").categoryTiles)("餐飲");
     const toRgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
-    expect(badge.style.color).toBe(toRgb(expected));
+    expect(badge.style.backgroundColor).toBe(toRgb(expected));
     for (const file of ["pages/TransactionsPage.tsx", "pages/DashboardPage.tsx", "pages/AnalysisPage.tsx", "CategoryIconSettings.tsx", "QuickTransactionForm.tsx"]) {
       expect(readFileSync(join(srcDir, file), "utf8"), file).toMatch(/useCategoryColors\(\)|categoryColors\(/);
     }
@@ -135,8 +139,8 @@ describe("icons can be understood without words", () => {
     const names = ["餐飲", "交通", "居住", "網路", "醫療", "教育", "購物", "娛樂", "訂閱", "保險", "金融", "稅"];
     const colorOf = categoryColors(names.map((name, index) => ({ id: index + 1, name, kind: "expense" })), chartThemeFor("light").categoryTiles);
     expect(new Set(names.map((name) => colorOf(name))).size).toBe(12);
-    expect(colorOf("薪資", true)).toBe("#1a7f4b");
-    expect(categoryColors([], chartThemeFor("dark").categoryTiles, chartThemeFor("dark").income)("薪資", true)).toBe("#9fd3a8");
+    expect(colorOf("薪資", true)).toBe(palette.light.pos);
+    expect(categoryColors([], chartThemeFor("dark").categoryTiles, chartThemeFor("dark").income)("薪資", true)).toBe(palette.dark.pos);
     // spending tiles stay away from green, which means money coming in
     for (const mode of ["light", "dark"] as const) {
       for (const hex of chartThemeFor(mode).categoryTiles) {
@@ -151,13 +155,13 @@ describe("icons can be understood without words", () => {
     const light = chartThemeFor("light").categoryTiles;
     const dark = chartThemeFor("dark").categoryTiles;
     expect(dark).toHaveLength(light.length);
-    for (const [mode, palette, card] of [["light", light, "#ffffff"], ["dark", dark, "#1c1b19"]] as const) {
-      palette.forEach((a, i) => palette.slice(i + 1).forEach((b) => {
+    for (const [mode, tiles, icon] of [["light", light, "#ffffff"], ["dark", dark, palette.dark.card]] as const) {
+      tiles.forEach((a, i) => tiles.slice(i + 1).forEach((b) => {
         expect(okDistance(a, b), `${mode}: ${a} and ${b} look alike`).toBeGreaterThanOrEqual(0.075);
       }));
-      for (const hex of palette) {
-        // the icon on its own pale tile (the tile is the colour at 16% over the card)
-        expect(contrast(hex, mix(hex, card, 0.16)), `${mode}: ${hex} icon too faint`).toBeGreaterThanOrEqual(3);
+      for (const hex of tiles) {
+        // ON_TILE: a white icon on the full colour, near-black on the paler colours of dark mode
+        expect(contrast(icon, hex), `${mode}: icon on ${hex} too faint`).toBeGreaterThanOrEqual(3);
       }
     }
     // the same category keeps its colour family when the theme switches
@@ -171,15 +175,14 @@ describe("icons can be understood without words", () => {
   });
 
   it("income and spending colours follow dark mode (no fixed colour codes in the record form)", () => {
-    // income tiles use the same green as income amounts (text-emerald-600 from tailwind.config.js)
-    const config = readFileSync(join(srcDir, "..", "tailwind.config.js"), "utf8");
-    const emerald600 = config.slice(config.indexOf("emerald: {")).match(/600: "(#[0-9a-f]{6})"/)?.[1];
-    expect(chartThemeFor("light").income).toBe(emerald600);
-    expect(INCOME_TINT).toBe(emerald600);
+    // income tiles use the same green as income amounts (emerald in tailwind.config.js is palette "pos")
+    expect(readFileSync(join(srcDir, "..", "tailwind.config.js"), "utf8")).toContain('emerald: tone("pos")');
+    expect(chartThemeFor("light").income).toBe(palette.light.pos);
+    expect(INCOME_TINT).toBe(palette.light.pos);
     expect(readFileSync(join(srcDir, "QuickTransactionForm.tsx"), "utf8")).not.toMatch(/#[0-9a-fA-F]{6}\b/);
     for (const mode of ["light", "dark"] as const) {
       const theme = chartThemeFor(mode);
-      const card = mode === "light" ? "#ffffff" : "#1c1b19";
+      const { card } = palette[mode];
       expect(contrast(theme.income, card), `${mode} income`).toBeGreaterThanOrEqual(3);
       expect(contrast(theme.expense, card), `${mode} expense`).toBeGreaterThanOrEqual(3);
     }
@@ -193,23 +196,29 @@ describe("icons can be understood without words", () => {
     expect(screen.getByRole("button", { name: "餐飲" })).toBeTruthy();
   });
 
-  it("every coloured text or pale background has a dark version", () => {
-    // 2026-12-19: dark brown warning text (text-amber-900) was unreadable and pale amber / mint patches glowed;
-    // the login card's border-white/70 showed as a bright white ring in dark mode.
-    const css = readFileSync(join(srcDir, "index.css"), "utf8");
-    const colours = "red|emerald|amber|blue|rose|orange|yellow|green|teal|cyan|sky|indigo|violet|purple|pink|fuchsia|lime";
-    const pattern = new RegExp(`(?<![\\w-])(hover:)?((?:text-(?:${colours})-[5-9]00)|(?:bg-(?:${colours})-(?:50|100)(?:/\\d+)?)|(?:border-(?:${colours})-[1-3]00)|(?:border-white(?:/\\d+)?))(?![\\w/-])`, "g");
+  it("every colour class follows light and dark mode", () => {
+    // 2026-12-19: dark brown warning text was unreadable in dark mode and pale patches glowed, because those
+    // classes had no dark version. Now each one must lead to a variable from palette.ts.
+    const theme = resolveConfig(tailwindConfig).theme as unknown as Record<string, Record<string, string | Record<string, string>>>;
+    const utilities = { bg: "backgroundColor", text: "textColor", border: "borderColor", ring: "ringColor", "ring-offset": "ringOffsetColor", divide: "divideColor", accent: "accentColor", from: "gradientColorStops", via: "gradientColorStops", to: "gradientColorStops" } as const;
+    const names = "white|black|gray|zinc|neutral|stone|slate|red|emerald|amber|blue|rose|orange|yellow|green|teal|cyan|sky|indigo|violet|purple|pink|fuchsia|lime|accent|ink|forest|canvas|card|surface";
+    const pattern = new RegExp(`(?<![\\w-])(${Object.keys(utilities).sort((a, b) => b.length - a.length).join("|")})-(${names})(?:-(\\d{2,3}|soft|strong))?(?:/\\d+)?(?![\\w-])`, "g");
+    // White words on a coloured button, and the black shade behind a dialog, are the same in both modes.
+    const fixed = new Set(["text-white", "bg-slate-950"]);
     const used = new Set<string>();
-    for (const file of sourceFiles) for (const match of readFileSync(file, "utf8").matchAll(pattern)) used.add(match[0]);
-    const missing = [...used].filter((name) => {
-      const hover = name.startsWith("hover:");
-      const escaped = name.replace(/[:/]/g, (char) => `\\${char}`);
-      const selector = `.dark .${escaped}${hover ? ":hover" : ""}`;
-      const at = css.indexOf(selector);
-      return at < 0 || !/^[\s,{]/.test(css.slice(at + selector.length));
-    });
-    expect(missing.sort()).toEqual([]);
-    expect(used.size).toBeGreaterThan(10);
+    const wrong = new Set<string>();
+    for (const file of sourceFiles) {
+      for (const [whole, utility, name, step] of readFileSync(file, "utf8").matchAll(pattern)) {
+        const key = whole.replace(/\/\d+$/, "");
+        if (fixed.has(key)) continue;
+        used.add(key);
+        const family = theme[utilities[utility as keyof typeof utilities]][name];
+        const value = typeof family === "string" ? family : family?.[step ?? "DEFAULT"];
+        if (!String(value).includes("var(--")) wrong.add(`${file.slice(srcDir.length + 1)} ${key}`);
+      }
+    }
+    expect([...wrong].sort()).toEqual([]);
+    expect(used.size).toBeGreaterThan(40);
   });
 
   it("the app icon is black in dark mode and cream in light mode, everywhere it is shown", async () => {
@@ -271,10 +280,6 @@ function contrast(a: string, b: string) {
   return (high + 0.05) / (low + 0.05);
 }
 
-function mix(fg: string, bg: string, alpha: number) {
-  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
-  return `#${[1, 3, 5].map((at) => Math.round(alpha * channel(fg, at) + (1 - alpha) * channel(bg, at)).toString(16).padStart(2, "0")).join("")}`;
-}
 
 /** RGB of a PNG's top-left pixel. Every PNG row filter leaves the first pixel of the first row unchanged. */
 function firstPixel(file: string) {

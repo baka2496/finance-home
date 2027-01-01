@@ -56,6 +56,7 @@ import {
   Input,
   PageHeader,
   Select,
+  money,
 } from "../ui";
 
 interface Rule {
@@ -1363,7 +1364,7 @@ export default function SettingsPage({ authRequired = import.meta.env.VITE_AUTH_
                 <InfoRow
                   key={bill.id}
                   className="py-1.5"
-                  title={`${bill.rule_name} · ${bill.currency} ${bill.amount_due.toLocaleString()}`}
+                  title={`${bill.rule_name} · ${money(bill.amount_due, bill.currency)}`}
                   note={bill.last_error ? "還沒辨識完成，稍後會自動重試" : `繳款日 ${bill.due_date} · ${bill.payment_account_name}`}
                   warning={Boolean(bill.last_error)}
                 >

@@ -1,13 +1,14 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Chiron+Hei+HK:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap");
+/* Only for computers without Apple's fonts: an iPhone finds its own system font first and downloads none of these. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  font-family: Inter, "Chiron Hei HK", "Noto Sans TC", system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #f4f4f6;
+  font-family: -apple-system, "SF Pro Text", Inter, "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  color: rgb(var(--slate-900));
+  background: rgb(var(--canvas));
   font-variant-numeric: tabular-nums;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -22,12 +23,12 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #f4f4f6;
+  background: rgb(var(--canvas));
 }
 
 #root {
   min-height: 100vh;
-  background: #f4f4f6;
+  background: rgb(var(--canvas));
 }
 
 @keyframes global-query-progress-slide {
@@ -48,14 +49,14 @@ body {
   z-index: 100;
   height: 3px;
   overflow: hidden;
-  background: rgb(91 108 240 / 18%);
+  background: rgb(var(--accent) / 18%);
 }
 
 .global-query-progress-bar {
   height: 100%;
   width: 42%;
   border-radius: 9999px;
-  background: #5b6cf0;
+  background: rgb(var(--accent));
   animation: global-query-progress-slide 1.05s ease-in-out infinite;
 }
 
@@ -180,41 +181,73 @@ input[type="time"]::-webkit-date-and-time-value {
   pointer-events: auto;
 }
 
-/* Figures that sit under each other on a phone are lines of one card, not a card each. */
+/* Figures that sit under each other on a phone are lines of one list, like the rows in iPhone Settings. */
 @media (max-width: 639px) {
   .figure-list {
     gap: 0;
     overflow: hidden;
-    border-radius: 1.5rem;
-    background: #fff;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 5%);
+    border-radius: 1.375rem;
+    background: rgb(var(--card));
   }
 
-  .figure-list > .card-surface[data-figure-layout="row"] {
-    border: 0;
+  .figure-list > [data-figure] {
     border-radius: 0;
     background: none;
-    box-shadow: none;
-    padding: .5rem 1rem;
   }
 
-  .figure-list > .card-surface[data-figure-layout="row"] + .card-surface[data-figure-layout="row"] {
-    border-top: 1px solid #f0f0f3;
-  }
-
-  .dark .figure-list {
-    border: 1px solid #33302b;
-    background: linear-gradient(160deg, #23211e, #171614);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
-  }
-
-  .dark .figure-list > .card-surface[data-figure-layout="row"] + .card-surface[data-figure-layout="row"] {
-    border-top: 1px solid #2c2a26;
+  .figure-list > [data-figure] + [data-figure] {
+    border-top: 1px solid rgb(var(--slate-100));
   }
 }
 
-.mobile-quick-actions {
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+/* Top bar on phones: the page's big title sits below it, so its buttons stay quiet. */
+@media (max-width: 1023px) {
+  .mobile-app-header .page-actions [data-icon-button="true"]:not(.bg-forest),
+  .mobile-app-header label button[aria-haspopup] {
+    border-color: transparent;
+    background: rgb(var(--slate-200) / 70%);
+    box-shadow: none;
+  }
+}
+
+/* The main pages and + within thumb's reach: a floating glass bar with the + beside it. */
+.mobile-tab-bar {
+  position: fixed;
+  right: 14px;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 10px)); /* just clear of the iPhone's home line */
+  left: 14px;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  gap: 10px;
+}
+
+.mobile-tab-bar-pages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 4px;
+  border: 1px solid rgb(var(--slate-900) / 7%);
+  border-radius: 999px;
+  background: rgb(var(--surface) / 78%);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+
+.mobile-tab-bar-pages a {
+  display: grid;
+  height: 56px;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  color: rgb(var(--slate-500));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.mobile-tab-bar-pages a.active {
+  color: rgb(var(--accent-text));
 }
 
 /* Settings uses the same calm, task-first accordion on desktop and phones. */
@@ -226,9 +259,8 @@ input[type="time"]::-webkit-date-and-time-value {
   margin-bottom: .75rem;
   overflow: hidden;
   border: 0;
-  border-radius: 1.25rem;
-  background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 5%);
+  border-radius: 1.375rem;
+  background: rgb(var(--card));
 }
 
 .settings-mobile-section-summary {
@@ -258,8 +290,8 @@ input[type="time"]::-webkit-date-and-time-value {
   flex: 0 0 auto;
   place-items: center;
   border-radius: .75rem;
-  color: #5b6cf0;
-  background: #eef0ff;
+  color: rgb(var(--accent-text));
+  background: rgb(var(--accent-soft));
 }
 
 .settings-mobile-section-chevron {
@@ -267,7 +299,7 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 .settings-mobile-section.is-open .settings-mobile-section-summary {
-  background: #f7f7f9;
+  background: rgb(var(--slate-50));
 }
 
 .settings-mobile-section.is-open .settings-mobile-section-summary .settings-mobile-section-chevron {
@@ -275,7 +307,7 @@ input[type="time"]::-webkit-date-and-time-value {
 }
 
 .settings-mobile-section-content {
-  border-top: 1px solid #f0f0f3;
+  border-top: 1px solid rgb(var(--slate-100));
 }
 
 .settings-mobile-section-content > .settings-detail-card {
@@ -285,44 +317,11 @@ input[type="time"]::-webkit-date-and-time-value {
   box-shadow: none;
 }
 
-.dark .settings-mobile-section {
-  border: 1px solid #33302b;
-  background: linear-gradient(160deg, #23211e, #171614);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
-}
-
-.dark .settings-mobile-section.is-open .settings-mobile-section-summary {
-  background: rgb(255 255 255 / 3%);
-}
-
-/* Not only on phones: on a computer this line was bright white in dark mode. */
-.dark .settings-mobile-section-content {
-  border-color: #2c2a26;
-}
-
 .settings-mobile-section-content > .settings-detail-card.p-6 {
   padding: .875rem 1.25rem;
 }
 
 @media (max-width: 767px) {
-  .settings-page-header header {
-    margin-bottom: 1rem;
-  }
-
-  .settings-page-header header p:first-child {
-    display: none;
-  }
-
-  .settings-page-header header h1 {
-    font-size: 1.65rem;
-    line-height: 1.2;
-  }
-
-  .settings-page-header header h1 + p {
-    margin-top: .35rem;
-    font-size: .8rem;
-  }
-
   .settings-mobile-section {
     margin-bottom: .5rem;
   }
@@ -354,21 +353,6 @@ input[type="time"]::-webkit-date-and-time-value {
       display: none;
     }
   }
-
-  .dark .settings-mobile-section {
-    border: 1px solid #33302b;
-    background: linear-gradient(160deg, #23211e, #171614);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
-  }
-
-  .dark .settings-mobile-section.is-open .settings-mobile-section-summary {
-    background: rgb(255 255 255 / 3%);
-  }
-
-  .dark .settings-mobile-section-icon {
-    color: #d9bf8c;
-    background: rgb(217 191 140 / 12%);
-  }
 }
 
 button,
@@ -386,7 +370,7 @@ textarea {
 
 ::selection {
   color: #fff;
-  background: #5b6cf0;
+  background: rgb(var(--accent));
 }
 
 ::-webkit-scrollbar {
@@ -397,13 +381,13 @@ textarea {
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
-  background: #d1d1d6;
+  background: rgb(var(--slate-300));
   background-clip: padding-box;
 }
 
 .recharts-cartesian-axis-tick-value {
-  font-size: 12px;
-  fill: #6b6b71;
+  font-size: 11px;
+  fill: rgb(var(--slate-400));
 }
 
 .recharts-wrapper:focus,
@@ -413,330 +397,23 @@ textarea {
   outline: none !important;
 }
 
-/* Dark mode is "C 深色高級": a warm near-black gradient, raised cards and a champagne-gold accent.
-   One root class switches every page, dialog and chart together. */
-.dark {
-  color: #f3efe7;
-  background: #0d0d0e;
-}
-
-.dark body {
-  background: radial-gradient(120% 60% at 50% 0%, #23211d 0%, #0d0d0e 62%) fixed #0d0d0e;
-}
-
-.dark #root {
-  background: transparent;
-}
-
-.dark .bg-canvas {
-  background: #0d0d0e;
-}
-
-.dark .bg-canvas\/90 {
-  background-color: rgb(13 13 14 / 88%);
-}
-
-.dark .card-surface {
-  border: 1px solid #33302b;
-  background: linear-gradient(160deg, #23211e, #171614);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), 0 18px 40px rgb(0 0 0 / 35%);
-}
-
-/* Keeps the ring: without it a round button has no edge on a dark card. */
-.dark .shadow-soft,
-.dark .shadow-card {
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), 0 12px 30px rgb(0 0 0 / 30%);
-}
-
-.dark .app-sidebar {
-  border-color: #2a2824;
-  background-color: rgb(20 19 17 / 88%);
-}
-
-.dark .bg-white {
-  background-color: #1a1917;
-}
-
-.dark .bg-white\/95,
-.dark .bg-white\/90,
-.dark .bg-white\/85 {
-  background-color: rgb(26 25 23 / 92%);
-}
-
-.dark .bg-slate-50,
-.dark .bg-slate-50\/80,
-.dark .bg-slate-50\/70,
-.dark .bg-slate-50\/60 {
-  background-color: rgb(255 255 255 / 4%);
-}
-
-.dark .bg-slate-100,
-.dark .bg-slate-200\/70 {
-  background-color: rgb(255 255 255 / 7%);
-}
-
-.dark .border-slate-100,
-.dark .border-slate-200,
-.dark .border-slate-200\/80,
-.dark .border-slate-200\/70 {
-  border-color: #33302b;
-}
-
-.dark .ring-slate-200,
-.dark .ring-slate-200\/70,
-.dark .ring-slate-200\/80 {
-  --tw-ring-color: #3a3630;
-}
-
-.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #2c2a26;
-}
-
-.dark .text-ink,
-.dark .text-slate-800,
-.dark .text-forest {
-  color: #f3efe7;
-}
-
-.dark .text-slate-700 {
-  color: #ddd6ca;
-}
-
-.dark .text-slate-600 {
-  color: #bfb7aa;
-}
-
-.dark .text-slate-500 {
-  color: #aaa295;
-}
-
-.dark .text-slate-400 {
-  color: #a0988b;
-}
-
-.dark .text-slate-300 {
-  color: #6a655d;
-}
-
-/* Primary buttons and the accent turn champagne gold with dark text. */
-.dark .bg-forest,
-.dark .bg-accent {
-  background-color: #d9bf8c;
-  color: #1a1917;
-}
-
-.dark .hover\:bg-slate-800:hover,
-.dark .hover\:bg-accent:hover {
-  background-color: #e6cf9e;
-}
-
-.dark .text-accent {
-  color: #d9bf8c;
-}
-
-.dark .bg-accent-soft {
-  background-color: rgb(217 191 140 / 13%);
-}
-
-.dark .ring-accent,
-.dark .focus-visible\:ring-accent:focus-visible {
-  --tw-ring-color: #d9bf8c;
-}
-
-.dark .text-emerald-600,
-.dark .text-emerald-700,
-.dark .text-emerald-800,
-.dark .text-emerald-900 {
-  color: #9fd3a8;
-}
-
-.dark .bg-emerald-50,
-.dark .bg-emerald-50\/80,
-.dark .bg-emerald-50\/70,
-.dark .bg-emerald-50\/40 {
-  background-color: rgb(159 211 168 / 12%);
-}
-
-.dark .text-amber-500,
-.dark .text-amber-600,
-.dark .text-amber-700,
-.dark .text-amber-800 {
-  color: #e8c171;
-}
-
-.dark .bg-amber-50 {
-  background-color: rgb(232 193 113 / 12%);
-}
-
-.dark .text-red-500,
-.dark .text-red-600,
-.dark .text-red-700 {
-  color: #f08a74;
-}
-
-.dark .bg-red-50 {
-  background-color: rgb(240 138 116 / 12%);
-}
-
-.dark .bg-emerald-100,
-.dark .bg-red-100 {
-  filter: brightness(.72) saturate(.9);
-}
-
-.dark .border-emerald-100,
-.dark .border-emerald-200,
-.dark .border-emerald-300,
-.dark .border-amber-200 {
-  border-color: #3d3a2a;
-}
-
-.dark .from-white\/25 {
-  --tw-gradient-from: rgb(13 13 14 / 35%) var(--tw-gradient-from-position);
-  --tw-gradient-to: rgb(13 13 14 / 0%) var(--tw-gradient-to-position);
-}
-
-.dark .via-white\/55 {
-  --tw-gradient-to: rgb(13 13 14 / 0%) var(--tw-gradient-to-position);
-  --tw-gradient-stops: var(--tw-gradient-from), rgb(13 13 14 / 72%) var(--tw-gradient-via-position), var(--tw-gradient-to);
-}
-
-.dark .to-canvas {
-  --tw-gradient-to: #0d0d0e var(--tw-gradient-to-position);
-}
-
-.dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-slate-50\/60:hover,
-.dark .hover\:bg-slate-100:hover {
-  background-color: rgb(255 255 255 / 7%);
-}
-
-.dark .hover\:bg-red-50:hover,
-.dark .hover\:bg-red-100:hover {
-  background-color: rgb(240 138 116 / 18%);
-}
-
-/* 2026-12-19: colour classes that had no dark version (dark brown / dark red text was unreadable,
-   light amber and mint patches glowed, the transfer blue sank into the background).
-   "every coloured text or pale background has a dark version" in layoutAndIcons.test keeps new ones covered. */
-.dark .text-amber-900 {
-  color: #e8c171;
-}
-
-.dark .text-red-800,
-.dark .text-rose-600 {
-  color: #f08a74;
-}
-
-.dark .text-blue-600 {
-  color: #8fb3e0;
-}
-
-.dark .bg-blue-50 {
-  background-color: rgb(143 179 224 / 12%);
-}
-
-.dark .bg-amber-50\/70 {
-  background-color: rgb(232 193 113 / 12%);
-}
-
-.dark .bg-amber-100 {
-  background-color: rgb(232 193 113 / 20%);
-}
-
-.dark .border-red-200 {
-  border-color: #4a2f2a;
-}
-
-/* The login card's white glass edge became a bright white ring on the dark card. */
-.dark .border-white\/70 {
-  border-color: #3a3630;
-}
-
-/* Same for the ring around the avatar in the sidebar. */
-.dark .ring-white {
-  --tw-ring-color: #3a3630;
-}
-
-.dark .hover\:bg-emerald-50:hover,
-.dark .hover\:bg-emerald-50\/40:hover {
-  background-color: rgb(159 211 168 / 16%);
-}
-
-.dark .hover\:bg-amber-50:hover,
-.dark .hover\:bg-amber-100:hover {
-  background-color: rgb(232 193 113 / 18%);
-}
-
-.dark .hover\:border-emerald-300:hover {
-  border-color: #4c6a52;
-}
-
-.dark .hover\:text-emerald-700:hover {
-  color: #b5e0bc;
-}
-
-.dark .hover\:text-red-600:hover,
-.dark .hover\:text-red-700:hover {
-  color: #f5a594;
-}
-
-.dark .hover\:text-slate-700:hover,
-.dark .hover\:text-slate-800:hover,
-.dark .hover\:text-ink:hover {
-  color: #f3efe7;
-}
-
+/* Dark mode needs no colour rules here: every colour above and every Tailwind class is a variable
+   from src/palette.ts that changes with the "dark" class on <html>. */
 .dark input,
 .dark select,
 .dark textarea {
   color-scheme: dark;
 }
 
-.dark option {
-  color: #f3efe7;
-  background: #1a1917;
-}
-
-.dark ::selection {
-  color: #1a1917;
-  background: #d9bf8c;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #3a3630;
-  background-clip: padding-box;
-}
-
-.dark .global-query-progress {
-  background: rgb(217 191 140 / 18%);
-}
-
-.dark .global-query-progress-bar {
-  background: #d9bf8c;
-}
-
-.dark .recharts-cartesian-axis-tick-value {
-  fill: #a0988b;
-}
-
-.dark .recharts-cartesian-grid line {
-  stroke: #2a2825;
+option {
+  color: rgb(var(--slate-900));
+  background: rgb(var(--surface));
 }
 
 .recharts-default-tooltip {
-  border: 0 !important;
+  color: rgb(var(--slate-900)) !important;
+  background: rgb(var(--surface)) !important;
+  border: 1px solid rgb(var(--slate-200)) !important;
   border-radius: 14px !important;
   box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
-}
-
-.dark .recharts-default-tooltip {
-  color: #f3efe7 !important;
-  background: #1a1917 !important;
-  border: 1px solid #33302b !important;
-}
-
-.dark .settings-mobile-section-icon {
-  color: #d9bf8c;
-  background: rgb(217 191 140 / 12%);
 }

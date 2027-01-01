@@ -23,7 +23,7 @@ export default function AppLockSettings({
 
   return (
     <Card className="settings-detail-card mb-6 p-6">
-      <div className="-my-3 divide-y divide-slate-100">
+      <div className="-my-3 divide-y divide-slate-100 [&>*]:py-3">
         {authRequired && (
           <InfoRow title="離開後自動上鎖">
             <Select
