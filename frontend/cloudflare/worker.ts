@@ -1,6 +1,7 @@
 // Cloudflare Worker entrypoint for Finance Home.
 // IMPORTANT: Export ONLY `default` from this entrypoint module — Cloudflare workerd
 // treats named exports as Worker Entrypoints/DOs and crashes if a primitive is exported.
+import { withTouchIconHtml } from "./icon";
 import { runCloudflareSync, scheduledRequestId } from "./sync";
 
 interface AssetFetcher {
@@ -26,7 +27,8 @@ interface ExecutionContext {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(request);
+    return withTouchIconHtml(request, response);
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

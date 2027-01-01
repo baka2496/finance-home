@@ -6,20 +6,31 @@ import { describe, expect, it } from "vitest";
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
 
-function pngFirstPixelAlpha(file: string) {
+function pngMeta(file: string) {
   const png = readFileSync(file);
   const chunks: Buffer[] = [];
   let colourType = 0;
+  let width = 0;
+  let height = 0;
   for (let at = 8; at < png.length; ) {
     const length = png.readUInt32BE(at);
     const type = png.toString("ascii", at + 4, at + 8);
-    if (type === "IHDR") colourType = png[at + 8 + 9];
+    if (type === "IHDR") {
+      width = png.readUInt32BE(at + 8);
+      height = png.readUInt32BE(at + 12);
+      colourType = png[at + 8 + 9];
+    }
     if (type === "IDAT") chunks.push(png.subarray(at + 8, at + 8 + length));
     at += 12 + length;
   }
-  expect(colourType).toBe(6); // RGBA truecolour with alpha
   const raw = inflateSync(Buffer.concat(chunks));
-  return raw[4];
+  return { width, height, colourType, r: raw[1], g: raw[2], b: raw[3], a: colourType === 6 ? raw[4] : 255 };
+}
+
+function pngFirstPixelAlpha(file: string) {
+  const meta = pngMeta(file);
+  expect(meta.colourType).toBe(6); // RGBA truecolour with alpha
+  return meta.a;
 }
 
 // 2027-01-01: upgraded the single "g" icon to the matching "Fg" 3D ribbon icon (paired with JuJian's "Hg"),
@@ -61,6 +72,21 @@ describe("app icon", () => {
     expect(iconLinks).toHaveLength(2);
     expect(iconLinks[0]).toContain('media="(prefers-color-scheme: light)"');
     expect(iconLinks[1]).toContain('media="(prefers-color-scheme: dark)"');
+  });
+
+  // 2027-01-01: user wants to choose Light or Dark iPhone home-screen icons without typing URLs.
+  // Both 180x180 opaque touch icons must exist, and index.html must place touch icon links BEFORE
+  // the startup script so iPhone Safari can detect and sync the server-rendered icon immediately.
+  it("ships both light and dark 180x180 opaque touch icons and puts them before the startup script", () => {
+    const light = pngMeta(join(root, "public", "finance-home-fg-touch-icon.png"));
+    const dark = pngMeta(join(root, "public", "finance-home-fg-touch-icon-dark.png"));
+    expect([light.width, light.height]).toEqual([180, 180]);
+    expect([dark.width, dark.height]).toEqual([180, 180]);
+    expect(light.a).toBe(255);
+    expect(dark.a).toBe(255);
+    expect(Math.min(light.r, light.g, light.b)).toBeGreaterThan(230);
+    expect(Math.max(dark.r, dark.g, dark.b)).toBeLessThan(30);
+    expect(sources["index.html"].indexOf('rel="apple-touch-icon"')).toBeLessThan(sources["index.html"].indexOf("<script>"));
   });
 
   // 2026-12-24: the README showed the July cover drawing where the icon belongs.

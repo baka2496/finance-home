@@ -12,15 +12,55 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="財務居" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/finance-home-fg-favicon-32.png" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/finance-home-fg-favicon-dark-32.png" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/finance-home-fg-touch-icon.png" />
+    <link rel="apple-touch-icon-precomposed" href="/finance-home-fg-touch-icon.png" />
     <script>
       (() => {
         try {
-          const dark = localStorage.getItem("finance:theme") === "dark";
+          const queryIcon = new URLSearchParams(location.search).get("icon");
+          if (queryIcon === "dark" || queryIcon === "light") {
+            localStorage.setItem("finance:theme", queryIcon);
+          }
+          const saved = localStorage.getItem("finance:theme");
+          const dark =
+            saved === "dark"
+              ? true
+              : saved === "light"
+                ? false
+                : typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+          const theme = dark ? "dark" : "light";
           const color = dark ? "#000000" : "#f2f2f7";
           document.documentElement.classList.toggle("dark", dark);
-          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+          document.documentElement.style.colorScheme = theme;
           document.documentElement.style.backgroundColor = color;
           document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+          const secure = location.protocol === "https:" ? "; Secure" : "";
+          document.cookie = `finance_icon=${theme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+          const touchLinks = document.querySelectorAll('link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]');
+          const serverDark = Array.from(touchLinks).some((link) => (link.getAttribute("href") || "").includes("-dark.png"));
+          document.documentElement.dataset.serverIcon = serverDark ? "dark" : "light";
+          const standalone =
+            navigator.standalone === true ||
+            (typeof matchMedia === "function" && matchMedia("(display-mode: standalone)").matches);
+          const isIos =
+            /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+            (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+          if (
+            isIos &&
+            !standalone &&
+            dark !== serverDark &&
+            document.cookie.includes(`finance_icon=${theme}`) &&
+            sessionStorage.getItem("finance:icon-sync") !== theme
+          ) {
+            sessionStorage.setItem("finance:icon-sync", theme);
+            location.reload();
+            return;
+          }
+          const href = dark ? "/finance-home-fg-touch-icon-dark.png" : "/finance-home-fg-touch-icon.png";
+          touchLinks.forEach((link) => link.setAttribute("href", href));
           // The iPhone status bar stays "black-translucent" on purpose: iOS only reads it when the
           // app is added to the home screen, so it cannot follow the light/dark switch.
         } catch {
@@ -28,11 +68,6 @@
         }
       })();
     </script>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/finance-home-fg-favicon-32.png" media="(prefers-color-scheme: light)" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/finance-home-fg-favicon-dark-32.png" media="(prefers-color-scheme: dark)" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/finance-home-fg-touch-icon.png" />
-    <link rel="apple-touch-icon-precomposed" href="/finance-home-fg-touch-icon.png" />
     <title>財務居</title>
   </head>
   <body>

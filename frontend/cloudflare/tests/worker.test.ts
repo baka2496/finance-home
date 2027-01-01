@@ -21,7 +21,7 @@ function readWranglerConfig() {
   return JSON.parse(raw) as {
     name: string;
     main: string;
-    assets: { directory: string; binding: string; not_found_handling: string };
+    assets: { directory: string; binding: string; not_found_handling: string; run_worker_first?: string[] };
     triggers: { crons: string[] };
     vars: { FINANCE_AUTOMATION_URL: string };
   };
@@ -51,6 +51,7 @@ describe("Cloudflare Workers deployment config", () => {
     expect(config.assets.directory).toBe("./frontend/dist");
     expect(config.assets.binding).toBe("ASSETS");
     expect(config.assets.not_found_handling).toBe("single-page-application");
+    expect(config.assets.run_worker_first).toEqual(expect.arrayContaining(["/", "/index.html", "/settings"]));
     expect(config.triggers.crons).toEqual(["7 * * * *"]);
     expect(config.vars.FINANCE_AUTOMATION_URL).toMatch(/^https:\/\//);
   });
@@ -109,7 +110,7 @@ describe("Cloudflare Worker scheduled sync", () => {
     // 2) redirect:"error" threw TypeError without fetch_redirect_error.
     expect(Object.keys(workerModule)).toEqual(["default"]);
 
-    for (const rel of ["frontend/cloudflare/worker.ts", "frontend/cloudflare/sync.ts"]) {
+    for (const rel of ["frontend/cloudflare/worker.ts", "frontend/cloudflare/sync.ts", "frontend/cloudflare/icon.ts"]) {
       const code = readFileSync(resolve(repository, rel), "utf8").replace(/\/\/.*$/gm, "");
       expect(code, rel).not.toMatch(/redirect:\s*["']error["']/);
     }
@@ -171,5 +172,63 @@ describe("Cloudflare Worker scheduled sync", () => {
     await vi.advanceTimersByTimeAsync(SYNC_BUDGET_MS);
     expect(await run).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("Cloudflare Worker self-selectable iOS home-screen icon", () => {
+  const sampleHtml = [
+    '<link rel="apple-touch-icon" sizes="180x180" href="/finance-home-fg-touch-icon.png" />',
+    '<link rel="apple-touch-icon-precomposed" href="/finance-home-fg-touch-icon.png" />',
+  ].join("\n");
+
+  const assetEnv = () => ({
+    ASSETS: {
+      fetch: vi.fn(async () => new Response(sampleHtml, { headers: { "content-type": "text/html; charset=utf-8" } })),
+    },
+  });
+
+  it("defaults to the light touch icon and re-applies all security headers on intercepted HTML", async () => {
+    const res = await worker.fetch(new Request("https://caiwuju-finance-home.baka9881.workers.dev/"), assetEnv());
+    const html = await res.text();
+    expect(html).toContain("/finance-home-fg-touch-icon.png");
+    expect(html).not.toContain("/finance-home-fg-touch-icon-dark.png");
+    expect(res.headers.get("vary")).toContain("Cookie");
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    expect(res.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
+  });
+
+  it("rewrites apple-touch-icon to dark when the finance_icon=dark cookie is present", async () => {
+    const res = await worker.fetch(
+      new Request("https://caiwuju-finance-home.baka9881.workers.dev/", {
+        headers: { cookie: "other=1; finance_icon=dark" },
+      }),
+      assetEnv(),
+    );
+    const html = await res.text();
+    expect(html).not.toContain('href="/finance-home-fg-touch-icon.png"');
+    expect(html.match(/\/finance-home-fg-touch-icon-dark\.png/g)).toHaveLength(2);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("honors ?icon=dark and ?icon=light over cookies and persists the choice via Set-Cookie", async () => {
+    const darkRes = await worker.fetch(
+      new Request("https://caiwuju-finance-home.baka9881.workers.dev/?icon=dark"),
+      assetEnv(),
+    );
+    expect(await darkRes.text()).toContain("/finance-home-fg-touch-icon-dark.png");
+    expect(darkRes.headers.get("set-cookie")).toContain("finance_icon=dark");
+    expect(darkRes.headers.get("set-cookie")).toContain("Secure");
+
+    const lightRes = await worker.fetch(
+      new Request("https://caiwuju-finance-home.baka9881.workers.dev/?icon=light", {
+        headers: { cookie: "finance_icon=dark" },
+      }),
+      assetEnv(),
+    );
+    expect(await lightRes.text()).toContain("/finance-home-fg-touch-icon.png");
+    expect(lightRes.headers.get("set-cookie")).toContain("finance_icon=light");
   });
 });

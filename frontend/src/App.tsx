@@ -13,11 +13,13 @@ import {
   LockKeyhole,
   LogOut,
   Menu,
+  Moon,
   PieChart,
   Plus,
   RefreshCw,
   ScanFace,
   Settings,
+  Sun,
   WalletCards,
   X,
 } from "lucide-react";
@@ -55,6 +57,7 @@ import {
 import PendingUploads from "./PendingUploads";
 import { unfinishedDraftKind } from "./QuickTransactionForm";
 import type { Account, Category } from "./types";
+import { type AppTheme, getStoredTheme, saveTheme } from "./theme";
 import { AppLogo, Button, cn, Input, PageActionSlotsContext, Select } from "./ui";
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const AccountsPage = lazy(() => import("./pages/AccountsPage"));
@@ -426,6 +429,13 @@ function LoginScreen() {
   const [faceFirst] = useState(() => passkeysSupported() && usedPasskeyHere());
   const [faceKnown, setFaceKnown] = useState(faceFirst);
   const [facePending, setFacePending] = useState(false);
+  const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
+
+  function toggleTheme() {
+    const next: AppTheme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    saveTheme(next);
+  }
 
   useEffect(() => {
     if (!passkeysSupported()) return;
@@ -504,6 +514,16 @@ function LoginScreen() {
       <div className="absolute inset-0 bg-[url('/finance-home-cover.webp')] bg-cover bg-center opacity-25" />
       <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/65 to-canvas" />
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-card/90 p-7 shadow-2xl backdrop-blur sm:p-9">
+        <button
+          type="button"
+          aria-label={theme === "dark" ? "切換淺色" : "切換深色"}
+          title={theme === "dark" ? "切換淺色" : "切換深色"}
+          aria-pressed={theme === "dark"}
+          onClick={toggleTheme}
+          className="absolute right-4 top-4 grid size-10 place-items-center rounded-full border border-slate-200/80 bg-canvas/80 text-ink transition hover:bg-slate-100"
+        >
+          {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+        </button>
         <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />
         <div className="mt-5 text-center">
           <h1 className="sr-only">登入財務居</h1>
