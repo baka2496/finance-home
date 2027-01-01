@@ -265,6 +265,24 @@ function trapFocus(event: KeyboardEvent, panel: HTMLElement | null) {
   }
 }
 
+/**
+ * A tap anywhere in a <label> presses the field inside it. Right for typing fields, wrong for these buttons:
+ * the empty space beside one menu's name opened another menu, and an option that vanished when tapped counted
+ * as a tap on the label, so the list reopened at once on iPhones (2027-01-02). Only the button itself opens it.
+ */
+function useOnlyOwnTaps(buttonRef: React.RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    const label = buttonRef.current?.closest("label");
+    const ignoreLabelTap = (event: MouseEvent) => {
+      const button = buttonRef.current;
+      if (label?.control !== button || !(event.target instanceof Element) || button?.contains(event.target)) return;
+      if (!event.target.closest("input, select, textarea, a")) event.preventDefault();
+    };
+    label?.addEventListener("click", ignoreLabelTap);
+    return () => label?.removeEventListener("click", ignoreLabelTap);
+  }, [buttonRef]);
+}
+
 type PickerPopoverProps = {
   open: boolean;
   anchorRef: React.RefObject<HTMLButtonElement | null>;
@@ -329,7 +347,7 @@ function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: O
     <Appear
       motion="sheet"
       className="fixed inset-0 z-[120] bg-slate-950/15 sm:bg-transparent"
-      onMouseDown={onClose}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <section
         ref={panelRef}
@@ -345,7 +363,6 @@ function PickerPanel({ anchorRef, title, estimatedHeight, onClose, children }: O
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between sm:hidden">
           <p className="text-sm font-semibold">{title}</p>
@@ -390,6 +407,7 @@ export function DateInput({
   const [turn, setTurn] = useState<"left" | "right">("right");
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
+  useOnlyOwnTaps(anchorRef);
   const [year, month, day] = rawValue.split("-");
   const today = taipeiDateInputValue();
   const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
@@ -520,6 +538,7 @@ export function MonthInput({
   const [turn, setTurn] = useState<"left" | "right">("right");
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement>(null);
+  useOnlyOwnTaps(anchorRef);
   const displayValue = year && month ? `${year}年${Number(month)}月` : "選擇月份";
 
   useEffect(() => {
@@ -621,6 +640,7 @@ export function Select({
 }: SelectHTMLAttributes<HTMLSelectElement>) {
   const selectRef = useRef<HTMLSelectElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  useOnlyOwnTaps(buttonRef);
   const [open, setOpen] = useState(false);
   const options = selectOptions(children);
   const controlled = value !== undefined;
@@ -634,20 +654,23 @@ export function Select({
 
   useEffect(() => {
     if (!open) return;
-    const closeWhenOutside = (event: MouseEvent) => {
+    const closeWhenOutside = (event: PointerEvent) => {
       if (!(event.target instanceof Node) || !buttonRef.current?.parentElement?.contains(event.target)) setOpen(false);
     };
+    // First in line, so Escape closes only the list and not the dialog around it.
     const closeWithEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      event.stopImmediatePropagation();
       setOpen(false);
       buttonRef.current?.focus();
     };
-    document.addEventListener("mousedown", closeWhenOutside);
-    document.addEventListener("keydown", closeWithEscape);
+    // pointerdown, not mousedown: an iPhone sends no mouse events for a tap on plain text or empty space.
+    document.addEventListener("pointerdown", closeWhenOutside);
+    document.addEventListener("keydown", closeWithEscape, true);
     return () => {
-      document.removeEventListener("mousedown", closeWhenOutside);
-      document.removeEventListener("keydown", closeWithEscape);
+      document.removeEventListener("pointerdown", closeWhenOutside);
+      document.removeEventListener("keydown", closeWithEscape, true);
     };
   }, [open]);
 
@@ -679,12 +702,6 @@ export function Select({
         )}
         onClick={() => setOpen((current) => !current)}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && open) {
-            event.preventDefault();
-            event.stopPropagation();
-            setOpen(false);
-            return;
-          }
           if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             setOpen(true);
@@ -702,14 +719,6 @@ export function Select({
           role="listbox"
           aria-label={typeof props["aria-label"] === "string" ? props["aria-label"] : "選項"}
           className="absolute right-0 top-full z-40 mt-2 max-h-64 w-[max(100%,7.5rem)] overflow-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              setOpen(false);
-              buttonRef.current?.focus();
-            }
-          }}
         >
           {options.map((option) => {
             const selected = option.value === selectedValue;
@@ -740,6 +749,15 @@ export function Select({
         disabled={disabled}
         className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
         tabIndex={-1}
+        // Saving with this one still empty: open it, instead of a browser message on a field nobody can see.
+        onInvalid={(event) => {
+          const fields = [...(event.currentTarget.form?.elements ?? [])] as HTMLSelectElement[];
+          if (fields.find((field) => field.willValidate && !field.validity.valid) !== event.currentTarget) return;
+          event.preventDefault();
+          buttonRef.current?.scrollIntoView?.({ block: "center" });
+          buttonRef.current?.focus();
+          setOpen(true);
+        }}
         onChange={(event) => {
           setInternalValue(event.currentTarget.value);
           onChange?.(event);

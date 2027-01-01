@@ -135,6 +135,20 @@ describe("adding a transaction", () => {
   });
 });
 
+describe("every save and delete says so when it fails", () => {
+  // 2027-01-02: deleting a holding failed without a word.
+  const files = [...pageSources, ...["BatchClassification.tsx", "CategoryIconSettings.tsx", "PasskeySettings.tsx", "TransactionCategory.tsx", "TransactionCorrection.tsx"]
+    .map((name) => ({ name, source: readFileSync(join(srcDir, name), "utf8") }))];
+  const mutations = files.flatMap(({ name, source }) => [...source.matchAll(/const (\w+) = useMutation\(/g)].map((match) => ({ name, source, mutation: match[1] })));
+
+  it("is checked for all of them", () => expect(mutations.length).toBeGreaterThan(35));
+  it.each(mutations)("$name $mutation", ({ source, mutation }) => {
+    const body = source.slice(source.indexOf(`const ${mutation} = useMutation(`)).split("\n  });")[0];
+    const shown = new RegExp(`\\b${mutation}\\.(isError|error)\\b`).test(source);
+    expect(shown || body.includes("onError")).toBe(true);
+  });
+});
+
 describe("the chosen look stays consistent", () => {
   // 2027-01-01: "the current style feels odd". Out of five samples modelled on big companies the user
   // picked Apple's, which replaced "A 清透卡片" (light) and "C 深色高級" (dark) of 2026-11-23.

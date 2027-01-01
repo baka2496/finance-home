@@ -384,13 +384,6 @@ export default function TransactionsPage() {
     },
   });
 
-  const deleteTransaction = useMutation({
-    mutationFn: (id: number) => api(`/transactions/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      invalidateFinanceData(client, ["transactions","accounts","dashboard"]);
-    },
-  });
-
   const inspectMutation = useMutation({
     mutationFn: async (file: File) => {
       const body = new FormData();
@@ -1241,6 +1234,7 @@ export default function TransactionsPage() {
       </Dialog>
 
       <Dialog open={transferOpen} onClose={() => setTransferOpen(false)} title="帳戶間轉帳建議" description="相隔三天內、換算金額相反的不同帳戶交易。配對後不列入收支。" size="lg">
+        {(confirmTransfer.isError || suggestions.isError) && <p role="alert" className="mb-3 flex items-center gap-2 text-sm text-red-700"><CircleAlert size={18} aria-hidden="true" className="shrink-0" />{(confirmTransfer.error || suggestions.error)?.message}</p>}
         {!suggestions.data?.length ? (
           <EmptyState icon={<Link2 size={24} />} title="目前沒有轉帳建議" description="系統找不到可自動配對的交易，你仍可以在交易類型中手動標記轉帳。" />
         ) : (

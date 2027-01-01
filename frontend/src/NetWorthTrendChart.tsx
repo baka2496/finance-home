@@ -55,14 +55,14 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
         <p className={`text-xs font-medium tabular-nums ${tone}`}>
           {summary ? `近 ${label} ${change === 0 ? "持平" : `${change > 0 ? "+" : "−"}${money(Math.abs(change))}`}` : `近 ${label} 只有一筆紀錄`}
         </p>
-        <div className="flex gap-3 text-xs" role="group" aria-label="走勢區間">
+        <div className="-my-3 -mr-1.5 flex text-xs" role="group" aria-label="走勢區間">
           {TREND_RANGES.map((item) => (
             <button
               key={item.key}
               type="button"
               aria-pressed={range === item.key}
               onClick={() => setRange(item.key)}
-              className={range === item.key ? "font-semibold text-ink" : "text-slate-400 hover:text-ink"}
+              className={`min-h-11 px-1.5 ${range === item.key ? "font-semibold text-ink" : "text-slate-400 hover:text-ink"}`}
             >
               {item.label}
             </button>

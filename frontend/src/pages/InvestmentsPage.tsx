@@ -604,6 +604,7 @@ export default function InvestmentsPage() {
         </Appear>
       )}
 
+      {deletePosition.isError && <p role="alert" className="mb-4 flex items-center gap-2 text-sm text-red-700"><CircleAlert size={18} aria-hidden="true" className="shrink-0" />沒有刪除：{deletePosition.error.message}</p>}
       {positions.isError && positions.data && <p role="alert" className="mb-4 flex items-center gap-2 text-amber-800"><CircleAlert size={18} aria-hidden="true" /><span className="sr-only">持倉更新失敗，目前保留上次資料。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重試" onClick={() => positions.refetch()} /></p>}
       {positions.isError && !positions.data ? (
         <Card className="overflow-hidden">
