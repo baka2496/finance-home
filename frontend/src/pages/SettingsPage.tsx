@@ -29,11 +29,14 @@ import {
   ScanFace,
   Search,
   Shapes,
+  ShieldCheck,
   Sun,
   Trash2,
   Upload,
 } from "lucide-react";
 import { api, apiBlob } from "../api";
+import AppLockSettings from "../AppLockSettings";
+import { autoLockStatusLabel, useAppLockSettings } from "../appLock";
 import CategoryIconSettings from "../CategoryIconSettings";
 import PasskeySettings, { usePasskeys } from "../PasskeySettings";
 import { invalidateFinanceData } from "../appQueries";
@@ -330,8 +333,9 @@ function friendlySettingsMessage(message?: string, fallback = "目前無法完�
   return fallback;
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ authRequired = import.meta.env.VITE_AUTH_REQUIRED === "true" }: { authRequired?: boolean }) {
   const client = useQueryClient();
+  const lockSettings = useAppLockSettings();
   const restoreInput = useRef<HTMLInputElement>(null);
   const emailScreenshotInput = useRef<HTMLInputElement>(null);
   const passkeys = usePasskeys();
@@ -860,6 +864,21 @@ export default function SettingsPage() {
           <PasskeySettings {...passkeys} notify={setMessage} />
         </MobileSettingsSection>
       )}
+
+      <MobileSettingsSection
+        id="app-lock"
+        icon={<ShieldCheck size={18} />}
+        title="自動上鎖與防窺"
+        status={
+          authRequired
+            ? autoLockStatusLabel(lockSettings.autoLockSeconds)
+            : lockSettings.privacyShield
+              ? "防窺開啟"
+              : "關閉"
+        }
+      >
+        <AppLockSettings authRequired={authRequired} notify={setMessage} />
+      </MobileSettingsSection>
 
       <div className="settings-primary-grid grid items-start gap-x-6 xl:grid-cols-[1.05fr_.95fr]">
         <MobileSettingsSection

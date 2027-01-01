@@ -35,6 +35,8 @@ import {
   type AuthStatus,
 } from "./api";
 import { invalidateFinanceData, prefetchPrimaryData, prefetchSecondaryData, preloadPageModules } from "./appQueries";
+import { useAppLock } from "./appLock";
+import { AppLockScreen, PrivacyShieldOverlay } from "./AppLockOverlay";
 import { ownerFilterOptions, useOwnerFilter } from "./ownerFilter";
 import { pendingTransactions, usePendingTransactions, usePendingUpload } from "./offlineQueue";
 import { clearOfflineReference, readOfflineReference, saveOfflineReference } from "./offlineReference";
@@ -204,12 +206,14 @@ function Sidebar({
   session,
   onToggle,
   onMobileClose,
+  onLockNow,
 }: {
   compact: boolean;
   mobileOpen: boolean;
   session: AuthStatus;
   onToggle: () => void;
   onMobileClose: () => void;
+  onLockNow: () => void;
 }) {
   const [avatar, setAvatar] = useState(readProfileAvatar);
   const [avatarError, setAvatarError] = useState("");
@@ -345,13 +349,27 @@ function Sidebar({
             </div>
             {avatarError && <p role="alert" className="mt-2 text-xs text-amber-700">{avatarError}</p>}
             {session.required && (
-              <button
-                className="mt-3 flex w-full items-center justify-center rounded-full border border-slate-200 py-2 text-slate-600 hover:bg-slate-100"
-                onClick={logOut}
-                aria-label="登出"
-              >
-                <LogOut size={17} aria-hidden="true" />
-              </button>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  className="flex flex-1 items-center justify-center rounded-full border border-slate-200 py-2 text-slate-600 hover:bg-slate-100"
+                  onClick={() => {
+                    onMobileClose();
+                    onLockNow();
+                  }}
+                  aria-label="立即上鎖"
+                >
+                  <LockKeyhole size={17} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="flex flex-1 items-center justify-center rounded-full border border-slate-200 py-2 text-slate-600 hover:bg-slate-100"
+                  onClick={logOut}
+                  aria-label="登出"
+                >
+                  <LogOut size={17} aria-hidden="true" />
+                </button>
+              </div>
             )}
           </div>
           <button
@@ -669,7 +687,7 @@ function GlobalQueryProgress() {
 }
 
 /** Each page comes in with a short rise and fade. Keyed by path only: filters in the address do not replay it. */
-function Pages() {
+function Pages({ authRequired }: { authRequired: boolean }) {
   const { pathname } = useLocation();
   return (
     <div key={pathname} className="motion-page">
@@ -679,7 +697,7 @@ function Pages() {
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/investments" element={<InvestmentsPage />} />
         <Route path="/analysis" element={<AnalysisPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings" element={<SettingsPage authRequired={authRequired} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
@@ -692,6 +710,7 @@ function FinanceApp({ session }: { session: AuthStatus }) {
   const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(null);
   const [desktopActions, setDesktopActions] = useState<HTMLDivElement | null>(null);
   const [ownerFilter] = useOwnerFilter();
+  const { locked, shielded, lockNow, unlock } = useAppLock(session.required);
   useSavedReference();
   usePendingUpload();
   const queryClient = useQueryClient();
@@ -742,49 +761,70 @@ function FinanceApp({ session }: { session: AuthStatus }) {
   }, [queryClient]);
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <GlobalQueryProgress />
-      <Sidebar
-        compact={compact}
-        mobileOpen={mobileOpen}
-        session={session}
-        onToggle={() => setCompact((value) => !value)}
-        onMobileClose={() => setMobileOpen(false)}
-      />
-      <div className={cn("transition-all duration-300", compact ? "lg:pl-[86px]" : "lg:pl-[250px]")}>
-        <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
-          <button
-            className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"
-            onClick={() => setMobileOpen(true)}
-            aria-label="開啟導覽選單"
-          >
-            <Menu size={20} />
-          </button>
-          <CurrentPageIcon />
-          <div className="ml-auto flex items-center gap-1.5">
-            <div ref={setMobileActions} className="flex items-center gap-1.5" data-page-actions-slot="mobile" />
-            {showGlobalOwnerFilter && <GlobalOwnerSelect compact />}
+    <>
+      <div
+        aria-hidden={locked || shielded || undefined}
+        className={cn("min-h-screen bg-canvas", (locked || shielded) && "pointer-events-none select-none blur-2xl")}
+      >
+        <GlobalQueryProgress />
+        <Sidebar
+          compact={compact}
+          mobileOpen={mobileOpen}
+          session={session}
+          onToggle={() => setCompact((value) => !value)}
+          onMobileClose={() => setMobileOpen(false)}
+          onLockNow={lockNow}
+        />
+        <div className={cn("transition-all duration-300", compact ? "lg:pl-[86px]" : "lg:pl-[250px]")}>
+          <div className="mobile-app-header sticky top-0 z-20 flex items-center gap-2 border-b border-slate-200/80 bg-canvas/90 px-4 backdrop-blur lg:hidden">
+            <button
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"
+              onClick={() => setMobileOpen(true)}
+              aria-label="開啟導覽選單"
+            >
+              <Menu size={20} />
+            </button>
+            <CurrentPageIcon />
+            <div className="ml-auto flex items-center gap-1.5">
+              <div ref={setMobileActions} className="flex items-center gap-1.5" data-page-actions-slot="mobile" />
+              {showGlobalOwnerFilter && <GlobalOwnerSelect compact />}
+              {session.required && (
+                <button
+                  type="button"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100"
+                  onClick={lockNow}
+                  aria-label="立即上鎖"
+                >
+                  <LockKeyhole size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
+          <GlobalOwnerBar actionsRef={setDesktopActions} />
+          <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 lg:px-10 lg:py-8">
+            <PendingUploads className="mb-4" />
+            <PageActionSlotsContext.Provider value={{ mobile: mobileActions, desktop: desktopActions }}>
+            <Suspense
+              fallback={
+                <div className="space-y-5">
+                  <div className="h-20 animate-pulse rounded-2xl bg-slate-200/70" />
+                  <div className="h-72 animate-pulse rounded-2xl bg-slate-200/70" />
+                </div>
+              }
+            >
+              <Pages authRequired={session.required} />
+            </Suspense>
+            </PageActionSlotsContext.Provider>
+          </main>
         </div>
-        <GlobalOwnerBar actionsRef={setDesktopActions} />
-        <main className="mx-auto min-h-screen max-w-[1600px] px-4 pb-28 pt-5 sm:px-7 lg:px-10 lg:py-8">
-          <PendingUploads className="mb-4" />
-          <PageActionSlotsContext.Provider value={{ mobile: mobileActions, desktop: desktopActions }}>
-          <Suspense
-            fallback={
-              <div className="space-y-5">
-                <div className="h-20 animate-pulse rounded-2xl bg-slate-200/70" />
-                <div className="h-72 animate-pulse rounded-2xl bg-slate-200/70" />
-              </div>
-            }
-          >
-            <Pages />
-          </Suspense>
-          </PageActionSlotsContext.Provider>
-        </main>
+        <MobileQuickActions />
       </div>
-      <MobileQuickActions />
-    </div>
+      {locked ? (
+        <AppLockScreen onUnlock={unlock} onLogOut={logOut} />
+      ) : shielded ? (
+        <PrivacyShieldOverlay />
+      ) : null}
+    </>
   );
 }
 
