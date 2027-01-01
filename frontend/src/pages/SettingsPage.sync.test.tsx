@@ -71,7 +71,7 @@ it("every section says its title once: not again, nor its icon, inside the opene
   show();
   await screen.findAllByText("同步延遲");
   const rows = [...document.querySelectorAll<HTMLElement>("h2 > button[aria-controls^='settings-']")];
-  expect(rows.map((row) => row.querySelector(".font-bold")?.textContent)).toEqual(["外觀模式", "資料備份", "匯率", "交易所同步", "信用卡自動記帳", "自動分類", "分類圖示"]);
+  expect(rows.map((row) => row.querySelector(".font-bold")?.textContent)).toEqual(["外觀模式", "自動上鎖與防窺", "資料備份", "匯率", "交易所同步", "信用卡自動記帳", "自動分類", "分類圖示"]);
   const iconName = (svg: Element) => [...svg.classList].find((name) => /^lucide-./.test(name));
   for (const row of rows) {
     const title = row.querySelector(".font-bold")!.textContent!;
