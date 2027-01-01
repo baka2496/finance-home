@@ -240,7 +240,7 @@ describe("icons can be understood without words", () => {
     expect(Math.min(lr, lg, lb)).toBeGreaterThan(230);
     expect(Math.max(dr, dg, db)).toBeLessThan(30);
     // no page shows the icon file directly, so none can miss the dark version
-    const direct = sourceFiles.filter((file) => !file.endsWith("ui.tsx") && /finance-home-g-icon/.test(readFileSync(file, "utf8")));
+    const direct = sourceFiles.filter((file) => !file.endsWith("ui.tsx") && /finance-home-(?:f?g)-icon/.test(readFileSync(file, "utf8")));
     expect(direct.map((file) => file.slice(srcDir.length + 1))).toEqual([]);
   });
 

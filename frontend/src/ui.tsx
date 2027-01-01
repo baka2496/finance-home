@@ -1000,8 +1000,8 @@ export function PageHeader({
 }
 
 /** An icon with a small + or − in its corner: "add an account", "buy a holding". Keeps + alone for the add-a-transaction button. */
-export const APP_LOGO_LIGHT = "/finance-home-g-icon-192.png";
-export const APP_LOGO_DARK = "/finance-home-g-icon-dark-192.png";
+export const APP_LOGO_LIGHT = "/finance-home-fg-icon-192.png";
+export const APP_LOGO_DARK = "/finance-home-fg-icon-dark-192.png";
 
 /**
  * The 財務居 "g" icon. Dark mode gets the black-background version (2026-12-19: the cream tile

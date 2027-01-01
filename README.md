@@ -15,8 +15,8 @@
   <tr>
     <td width="220" align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="frontend/public/finance-home-g-icon-dark-1024.png" />
-        <img src="frontend/public/finance-home-g-icon-512.png" width="180" alt="Finance Home 的 g 字 icon" />
+        <source media="(prefers-color-scheme: dark)" srcset="frontend/public/finance-home-fg-icon-dark-1024.png" />
+        <img src="frontend/public/finance-home-fg-icon-512.png" width="180" alt="Finance Home 的 Fg 絲帶 icon" />
       </picture><br/>
       <sub>Finance Home 單人理財儀表板</sub>
     </td>

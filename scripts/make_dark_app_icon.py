@@ -1,5 +1,5 @@
-"""Black-background version of the cream 'g' app icon, for dark mode.
-Usage: py scripts/make_dark_app_icon.py frontend/public/finance-home-g-icon-1024.png frontend/public/finance-home-g-icon-dark-1024.png frontend/public/finance-home-g-icon-dark-192.png
+"""Black-background version of the cream 'Fg' app icon, for dark mode.
+Usage: py scripts/make_dark_app_icon.py frontend/public/finance-home-fg-icon-1024.png frontend/public/finance-home-fg-icon-dark-1024.png frontend/public/finance-home-fg-icon-dark-192.png
 
 The cream background (#f8f5f0) is uniform apart from faint grain, so the 'g' is cut out with a soft
 mask on its distance from the cream (grain stays background), soft edges have the cream blend undone,
