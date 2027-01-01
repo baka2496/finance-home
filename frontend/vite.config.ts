@@ -12,8 +12,8 @@ function offlineShell(): Plugin {
     writeBundle(options, bundle) {
       const files = [
         "/",
-        "/finance-home-g-icon-192.png",
-        "/finance-home-g-icon-dark-192.png",
+        "/finance-home-fg-icon-192.png",
+        "/finance-home-fg-icon-dark-192.png",
         "/finance-home-cover.webp",
         ...Object.keys(bundle).filter((name) => !/\.(html|map)$/.test(name)).sort().map((name) => `/${name}`),
       ];
