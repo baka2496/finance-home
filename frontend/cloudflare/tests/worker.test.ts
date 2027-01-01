@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker, { runCloudflareSync, scheduledRequestId, SYNC_BUDGET_MS, validRequestId } from "../worker";
+import * as workerModule from "../worker";
+import worker from "../worker";
+import { runCloudflareSync, scheduledRequestId, SYNC_BUDGET_MS, validRequestId } from "../sync";
 
 const repository = resolve(import.meta.dirname, "../../..");
 const backendUrl = "https://finance-api.example.com";
@@ -93,10 +95,33 @@ describe("Cloudflare Worker scheduled sync", () => {
     );
     expect(pending).toHaveLength(1);
     expect(await pending[0]).toBe(true);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, `${backendUrl}/api/health`, expect.objectContaining({ method: "GET", redirect: "error" }));
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${backendUrl}/api/health`, expect.objectContaining({ method: "GET", redirect: "manual" }));
     expect(fetchMock).toHaveBeenNthCalledWith(2, `${backendUrl}/api/automation/sync`, expect.objectContaining({
       method: "POST",
+      redirect: "manual",
       headers: { "X-Automation-Token": token, "X-Automation-Request-ID": requestId },
+    }));
+  });
+
+  it("exports only default handler from worker.ts and never uses redirect:\"error\" (workerd runtime rules)", async () => {
+    // 2027-01-01: two workerd-only failures passed Vitest/Node but broke real cron triggers:
+    // 1) exporting a primitive constant from worker.ts crashed workerd at startup;
+    // 2) redirect:"error" threw TypeError without fetch_redirect_error.
+    expect(Object.keys(workerModule)).toEqual(["default"]);
+
+    for (const rel of ["frontend/cloudflare/worker.ts", "frontend/cloudflare/sync.ts"]) {
+      const code = readFileSync(resolve(repository, rel), "utf8").replace(/\/\/.*$/gm, "");
+      expect(code, rel).not.toMatch(/redirect:\s*["']error["']/);
+    }
+
+    fetchMock.mockResolvedValueOnce(okHealth())
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://evil.example" } }));
+    expect(await runCloudflareSync(backendUrl, token, requestId)).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalledWith("finance_cf_sync_failed", expect.objectContaining({
+      stage: "sync",
+      status: 302,
+      reason: "unexpected_redirect",
     }));
   });
 
