@@ -807,7 +807,7 @@ export default function SettingsPage({ authRequired = import.meta.env.VITE_AUTH_
 
       {failedQueries.length > 0 && <div role="alert" className="mb-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900"><span className="flex items-center gap-2"><AlertCircle size={18} aria-hidden="true" />{failedQueries.map(([name]) => name).join("、")}<span className="sr-only">部分設定暫時無法更新。這不代表設定被刪除；已有內容會保留。</span><Button variant="ghost" icon={<RotateCcw size={18} />} label="重新載入設定" onClick={() => failedQueries.forEach(([, query]) => query.refetch())} /></span></div>}
       {message && (
-        <Appear motion="grow" role={messageTone === "error" ? "alert" : "status"} className={cn("sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
+        <Appear motion="grow" role={messageTone === "error" ? "alert" : "status"} className={cn("mobile-sticky-banner sticky top-20 z-30 mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm shadow-sm lg:top-4", messageTone === "error" ? "border-red-200 bg-red-50 text-red-800" : messageTone === "warning" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
           <span className="flex items-center gap-2">{messageTone === "success" ? <Check size={16} /> : <CircleAlert size={16} />} {message}</span>
           <button aria-label="關閉提示" onClick={() => setMessage("")}>×</button>
         </Appear>

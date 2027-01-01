@@ -251,6 +251,27 @@ describe("icons can be understood without words", () => {
     expect(investments).toMatch(/mark="plus" \/>\} label="買入"/);
     expect(investments).toMatch(/mark="minus" \/>\} label="賣出"/);
   });
+
+  // 2027-01-01: user's iPhone PWA screenshot showed the Dynamic Island / status bar covering the sidebar header.
+  it("keeps the mobile header, sidebar drawer, full-screen dialogs, and lock/login screens clear of the iPhone Dynamic Island", () => {
+    const css = readFileSync(join(srcDir, "index.css"), "utf8");
+    const app = readFileSync(join(srcDir, "App.tsx"), "utf8");
+    const ui = readFileSync(join(srcDir, "ui.tsx"), "utf8");
+    const lock = readFileSync(join(srcDir, "AppLockOverlay.tsx"), "utf8");
+
+    expect(css).toMatch(/\.mobile-app-header\s*\{[^}]*env\(safe-area-inset-top,\s*0px\)/);
+    expect(css).toMatch(/\.app-sidebar\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top,\s*0px\)/);
+    expect(css).toMatch(/\.app-sidebar\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom,\s*0px\)/);
+    expect(css).toMatch(/\.mobile-dialog-header\s*\{[^}]*env\(safe-area-inset-top,\s*0px\)/);
+    expect(css).toMatch(/\.safe-screen-pad\s*\{[^}]*env\(safe-area-inset-top,\s*0px\)/);
+    expect(css).toMatch(/\.mobile-sticky-banner\s*\{[^}]*env\(safe-area-inset-top,\s*0px\)/);
+
+    expect(app).toContain("app-sidebar fixed inset-y-0");
+    expect(app).toContain("mobile-app-header");
+    expect(app).toContain("safe-screen-pad");
+    expect(ui).toContain("mobile-dialog-header");
+    expect(lock).toContain("safe-screen-pad");
+  });
 });
 
 function oklab(hex: string) {

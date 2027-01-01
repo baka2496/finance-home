@@ -34,6 +34,26 @@ report(
   missingHeaders.length ? `HTTP ${homeRes.status}, missing: ${missingHeaders.join(", ")}` : `HTTP 200, all 4 headers present`,
 );
 
+const darkQueryRes = await fetch(`${origin}/?icon=dark`, { headers: { Accept: "text/html" } });
+const darkQueryHtml = await darkQueryRes.text();
+const darkCookieRes = await fetch(`${origin}/`, { headers: { Accept: "text/html", Cookie: "finance_icon=dark" } });
+const darkCookieHtml = await darkCookieRes.text();
+const darkIconRes = await fetch(`${origin}/finance-home-fg-touch-icon-dark.png`);
+await darkIconRes.body?.cancel();
+const iconSwitchOk =
+  homeHtml.includes('href="/finance-home-fg-touch-icon.png"') &&
+  darkQueryRes.status === 200 &&
+  darkQueryHtml.includes('href="/finance-home-fg-touch-icon-dark.png"') &&
+  darkCookieRes.status === 200 &&
+  darkCookieHtml.includes('href="/finance-home-fg-touch-icon-dark.png"') &&
+  (darkCookieRes.headers.get("vary") || "").toLowerCase().includes("cookie") &&
+  darkIconRes.status === 200;
+report(
+  iconSwitchOk,
+  "self-selectable iOS light/dark icon",
+  `defaultLight=${homeHtml.includes('href="/finance-home-fg-touch-icon.png"')}, queryDark=${darkQueryHtml.includes('href="/finance-home-fg-touch-icon-dark.png"')}, cookieDark=${darkCookieHtml.includes('href="/finance-home-fg-touch-icon-dark.png"')}, darkPng=${darkIconRes.status}`,
+);
+
 const spaRes = await fetch(`${origin}/settings`, { headers: { Accept: "text/html" } });
 const spaType = spaRes.headers.get("content-type") || "";
 await spaRes.body?.cancel();

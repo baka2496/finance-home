@@ -121,7 +121,7 @@ export function AppLockScreen({
       aria-modal="true"
       aria-label="解鎖財務居"
       data-app-lock-screen="true"
-      className="fixed inset-0 z-50 grid min-h-screen place-items-center overflow-y-auto bg-canvas px-4 py-10"
+      className="safe-screen-pad fixed inset-0 z-50 grid min-h-screen place-items-center overflow-y-auto bg-canvas px-4"
     >
       <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-card/95 p-7 shadow-2xl backdrop-blur sm:p-9">
         <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />

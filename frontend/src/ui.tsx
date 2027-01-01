@@ -905,7 +905,7 @@ function DialogPanel({ title, description, children, onClose, size = "md", hideT
         tabIndex={-1}
         className={cn("motion-sheet flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden rounded-none bg-card shadow-2xl outline-none sm:h-auto sm:max-h-[92vh] sm:rounded-3xl", widths[size])}
       >
-        <div className="z-10 flex shrink-0 items-center gap-1 border-b border-slate-100 bg-card/95 px-4 py-2 backdrop-blur sm:px-6 sm:py-3">
+        <div className="mobile-dialog-header z-10 flex shrink-0 items-center gap-1 border-b border-slate-100 bg-card/95 px-4 py-2 backdrop-blur sm:px-6 sm:py-3">
           <div className="mr-auto min-w-0">
             <h2 id={titleId} className={hideTitle ? "sr-only" : "font-display text-xl font-semibold tracking-tight text-ink"}>{title}</h2>
             {description && <p id={descriptionId} className="sr-only">{description}</p>}
