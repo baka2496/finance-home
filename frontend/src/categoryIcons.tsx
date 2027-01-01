@@ -1,6 +1,7 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useChartTheme } from "./chartTheme";
+import { palette } from "./palette";
 import {
   Baby, Banknote, Beer, Bike, BookOpen, Briefcase, Bus, Car, Cat, Circle, Coffee, Coins, CreditCard, CupSoda,
   Dumbbell, Droplet, Film, Flame, Fuel, Gamepad2, Gift, GraduationCap, HandCoins, Hammer, Heart, HeartPulse,
@@ -37,7 +38,9 @@ export function categoryTint(name: string, palette: string[]) {
   return palette[hash % palette.length];
 }
 
-export const INCOME_TINT = "#1a7f4b"; // tailwind.config.js emerald-600, the colour of income amounts
+export const INCOME_TINT = palette.light.pos; // the colour of income amounts
+/** The icon on a category's colour: white, or near-black on the paler colours of dark mode. */
+export const ON_TILE = "text-white dark:text-card";
 
 /**
  * The one colour rule for a category, used by the record form, the transaction list, the overview,
@@ -87,8 +90,8 @@ export function CategoryBadge({
   const box = size === "sm" ? "size-9" : "size-10";
   return (
     <span
-      className={`grid ${box} shrink-0 place-items-center rounded-xl text-sm font-semibold ${className}`}
-      style={{ background: `${tint}1f`, color: tint, "--tile": tint } as CSSProperties}
+      className={`grid ${box} shrink-0 place-items-center rounded-xl text-sm font-semibold ${ON_TILE} ${className}`}
+      style={{ backgroundColor: tint }}
       data-category-icon={Icon ? icon : "letter"}
       aria-hidden="true"
     >

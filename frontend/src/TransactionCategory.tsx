@@ -50,7 +50,7 @@ export default function TransactionCategory({ transaction, categories, onSaved }
   const saveError = change.isError && <div role="alert" className="text-xs text-red-700">尚未儲存：{change.error.message}<Button variant="ghost" icon={<RotateCcw size={16} />} label="重試" className="size-8" onClick={() => change.mutate(change.variables!)} /></div>;
   return <div className="min-w-0">
     <button type="button" aria-label={`變更分類：${transaction.description}（${categoryName}）`} aria-haspopup="dialog" onClick={openEditor} disabled={change.isPending}
-      className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium transition hover:ring-1 hover:ring-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50 ${unclassified ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"}`}>
+      className={`inline-flex min-h-9 max-w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium transition hover:ring-1 hover:ring-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 ${unclassified ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600 hover:bg-accent-soft hover:text-accent"}`}>
       <span className="truncate">{categoryName}</span><ChevronDown size={13} className="shrink-0" aria-hidden="true" />
     </button>
     {!editing && change.isPending && <p role="status" className="sr-only">儲存中…</p>}
@@ -76,7 +76,7 @@ export default function TransactionCategory({ transaction, categories, onSaved }
           </Select>
         </Field>
         <label className="flex items-start gap-3 text-sm text-slate-600">
-          <input type="checkbox" checked={remember} disabled={change.isPending || !selected} onChange={(event) => setRemember(event.target.checked)} className="mt-1 size-4 shrink-0 accent-emerald-600" />
+          <input type="checkbox" checked={remember} disabled={change.isPending || !selected} onChange={(event) => setRemember(event.target.checked)} className="mt-1 size-4 shrink-0 accent-accent" />
           <span>記住此帳戶的同店家<span className="sr-only">勾選後，這個帳戶未來的同店家交易也會套用此分類。</span></span>
         </label>
         {saveError}

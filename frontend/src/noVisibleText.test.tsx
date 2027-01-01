@@ -78,7 +78,7 @@ describe("buttons carry icons, not words", () => {
 });
 
 describe("explanations are not shown on screen", () => {
-  it("page headers, dialog descriptions and empty states keep their words for screen readers only", () => {
+  it("only the page title shows; descriptions and empty states keep their words for screen readers", () => {
     render(<>
       <PageHeader eyebrow="收支" title="交易與現金流" description="說明文字" />
       <EmptyState icon={<span />} title="這個月份沒有交易" description="你可以手動新增交易" />
@@ -86,7 +86,8 @@ describe("explanations are not shown on screen", () => {
     </>);
     expect(screen.getByRole("heading", { name: "交易與現金流" })).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "新增交易" })).toBeTruthy();
-    expect(visibleText(document.body)).toBe("");
+    // 2027-01-01: the chosen Apple look names each page in large type on phones.
+    expect(visibleText(document.body)).toBe("交易與現金流");
   });
 });
 

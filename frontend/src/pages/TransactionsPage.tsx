@@ -9,7 +9,6 @@ import {
   ChevronRight,
   CircleAlert,
   FileSpreadsheet,
-  ReceiptText,
   Link2,
   Plus,
   RefreshCw,
@@ -134,7 +133,7 @@ function guessImportAccountId(fileName: string, accounts: Account[], selectedAcc
 /** What a row shows on its left: the category's own icon, so 餐飲 looks like a fork and knife, not an arrow. */
 function TransactionBadge({ transaction, icons, colorOf }: { transaction: Transaction; icons: Map<string, string>; colorOf: (name: string, income?: boolean) => string }) {
   if (transaction.transaction_kind === "transfer") {
-    return <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600" aria-hidden="true" data-category-icon="transfer"><ArrowRightLeft size={18} /></span>;
+    return <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white dark:text-card" aria-hidden="true" data-category-icon="transfer"><ArrowRightLeft size={18} /></span>;
   }
   const name = transaction.category_name || "未分類";
   return <CategoryBadge name={name} icon={icons.get(name)} tint={colorOf(name, transaction.base_amount > 0)} />;
@@ -684,11 +683,11 @@ export default function TransactionsPage() {
       {/* One short row: how many, then the 待分類 / batch-tag / page buttons beside it (2026-12-19: no lonely rows). */}
       <div className="mb-2 flex min-h-10 flex-wrap items-center gap-1 pl-1">
         <p className="mr-auto flex items-center gap-1.5 text-sm text-slate-500" aria-live="polite">
-          {excluded ? <ArchiveX size={15} aria-label="已排除 · 不列入統計" /> : <ReceiptText size={15} aria-hidden="true" />}
+          {excluded && <ArchiveX size={15} aria-label="已排除 · 不列入統計" />}
           {transactions.isPending ? (
             <span className="sr-only">正在載入交易…</span>
           ) : (
-            <><span className="sr-only">共</span><strong className="text-slate-800 tabular-nums">{transactions.data?.total || 0}</strong><span className="sr-only">筆交易</span></>
+            <span>共 <strong className="text-slate-800 tabular-nums">{transactions.data?.total || 0}</strong> 筆交易</span>
           )}
         </p>
         {unclassifiedCount > 0 && (
@@ -1079,8 +1078,8 @@ export default function TransactionsPage() {
         <Swap id={!inspection ? "file" : importResult ? "result" : "check"} resize>
         {!inspection ? (
           <div>
-            <label data-press className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-5 text-center hover:border-emerald-400 hover:bg-emerald-50/40">
-              <div className="text-emerald-700">
+            <label data-press className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-5 text-center hover:border-accent hover:bg-accent-soft">
+              <div className="text-accent">
                 <FileSpreadsheet size={28} />
               </div>
               <span className="sr-only">選擇銀行或信用卡 CSV</span>
@@ -1088,7 +1087,7 @@ export default function TransactionsPage() {
                 href="/transaction-template.csv"
                 download
                 aria-label="下載標準 CSV 範本"
-                className="mt-2 grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
+                className="mt-2 grid size-11 place-items-center rounded-full text-accent hover:bg-accent-soft"
                 onClick={(event) => event.stopPropagation()}
               >
                 <Download size={20} aria-hidden="true" />
@@ -1124,7 +1123,7 @@ export default function TransactionsPage() {
                   {String(importResult.account_nature) === "liability" ? "信用卡負債已依帳單更新" : "帳戶餘額已依對帳單更新"}
                 </p>
                 <p className="text-sm text-slate-500">
-                  {String(importResult.account_name)}目前為 {String(importResult.currency)} {Number(importResult.balance_after || 0).toLocaleString()}。
+                  {String(importResult.account_name)}目前為 {money(Number(importResult.balance_after || 0), String(importResult.currency))}。
                 </p>
               </div>
             )}
@@ -1134,7 +1133,7 @@ export default function TransactionsPage() {
                   {String(importResult.account_nature) === "liability" ? "信用卡負債已同步" : "帳戶餘額已同步"}
                 </p>
                 <p className="text-sm text-slate-500">
-                  已套用 {String(importResult.balance_applied_transactions)} 筆新明細，目前為 {String(importResult.currency)} {Number(importResult.balance_after || 0).toLocaleString()}。
+                  已套用 {String(importResult.balance_applied_transactions)} 筆新明細，目前為 {money(Number(importResult.balance_after || 0), String(importResult.currency))}。
                 </p>
               </div>
             )}
@@ -1302,7 +1301,7 @@ const KIND_CHOICES = [
 function KindChoices({ active, disabled, onChoose }: { active: ManualScenario | null; disabled: boolean; onChoose: (kind: ManualScenario) => void }) {
   return <>{KIND_CHOICES.map(({ kind, label, Icon, tone }) => (
     <Button key={kind} variant="ghost" icon={<Icon size={22} strokeWidth={2.5} />} label={label} aria-pressed={active === kind} disabled={disabled}
-      className={`h-12 w-full rounded-xl ${tone} ${active === kind ? "bg-white shadow-sm ring-1 ring-slate-200" : "opacity-40 hover:opacity-70 dark:opacity-60 dark:hover:opacity-80"}`}
+      className={`h-12 w-full rounded-xl ${tone} ${active === kind ? "bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-300/70" : "opacity-40 hover:opacity-70 dark:opacity-60 dark:hover:opacity-80"}`}
       onClick={() => onChoose(kind)} />
   ))}</>;
 }

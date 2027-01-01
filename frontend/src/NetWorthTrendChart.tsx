@@ -50,8 +50,8 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
   const tone = change > 0 ? "text-emerald-700" : change < 0 ? "text-red-700" : "text-slate-500";
 
   return (
-    <div className="mt-4" data-trend>
-      <div className="flex items-center justify-between gap-2" data-trend-head>
+    <div className="mt-4">
+      <div className="flex items-center justify-between gap-2">
         <p className={`text-xs font-medium tabular-nums ${tone}`}>
           {summary ? `近 ${label} ${change === 0 ? "持平" : `${change > 0 ? "+" : "−"}${money(Math.abs(change))}`}` : `近 ${label} 只有一筆紀錄`}
         </p>
@@ -76,8 +76,8 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
             <AreaChart data={points} margin={{ top: 16, right: 4, bottom: 0, left: 16 }} accessibilityLayer={false}>
               <defs>
                 <linearGradient id="heroTrendFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={theme.hero.line} stopOpacity={theme.hero.fill} />
-                  <stop offset="100%" stopColor={theme.hero.line} stopOpacity={0} />
+                  <stop offset="0%" stopColor={theme.ink} stopOpacity={0.16} />
+                  <stop offset="100%" stopColor={theme.ink} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis
@@ -93,8 +93,8 @@ export default function NetWorthTrendChart({ trend }: { trend: TrendPoint[] }) {
                 tick={{ fontSize: 11 }}
               />
               <YAxis orientation="right" domain={valueDomain(points.map((point) => point.net_worth))} tickCount={3} tickFormatter={compactAmount} tickLine={false} axisLine={false} width={46} tick={{ fontSize: 11, dy: -7 }} />
-              <Tooltip content={<TrendTooltip />} cursor={{ stroke: theme.muted, strokeDasharray: "3 3" }} />
-              <Area type="linear" dataKey="net_worth" stroke={theme.hero.line} strokeWidth={theme.hero.width} fill="url(#heroTrendFill)" isAnimationActive={false} activeDot={{ r: 4 }} />
+              <Tooltip content={<TrendTooltip />} cursor={{ stroke: theme.cursor, strokeDasharray: "3 3" }} />
+              <Area type="linear" dataKey="net_worth" stroke={theme.ink} strokeWidth={2.4} fill="url(#heroTrendFill)" isAnimationActive={false} activeDot={{ r: 4 }} />
             </AreaChart>
           </ResponsiveContainer>
         </Swap>

@@ -123,7 +123,7 @@ export function AppLockScreen({
       data-app-lock-screen="true"
       className="fixed inset-0 z-50 grid min-h-screen place-items-center overflow-y-auto bg-canvas px-4 py-10"
     >
-      <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/95 p-7 shadow-2xl backdrop-blur sm:p-9">
+      <div className="relative w-full max-w-md rounded-3xl border border-white/70 bg-card/95 p-7 shadow-2xl backdrop-blur sm:p-9">
         <AppLogo className="mx-auto size-24 rounded-3xl shadow-lg" />
         <h1 className="sr-only">解鎖財務居</h1>
         {faceKnown && (

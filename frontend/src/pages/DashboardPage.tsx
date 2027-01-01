@@ -3,14 +3,11 @@ import {
   ChevronRight,
   CircleAlert,
   CreditCard,
-  LineChart,
   Plus,
   ReceiptText,
   RotateCcw,
   TrendingDown,
   TrendingUp,
-  BarChart3,
-  ChartBar,
   Landmark,
   PiggyBank,
   PieChart as PieIcon,
@@ -39,11 +36,10 @@ import AttentionReminders from "../AttentionReminders";
 import { PasskeyPrompt } from "../PasskeySettings";
 import { useOwnerFilter } from "../ownerFilter";
 import type { Dashboard, Transaction } from "../types";
-import { getAppStyle } from "../appStyle";
-import { useChartTheme } from "../chartTheme";
+import { BAR_SHAPE, useChartTheme } from "../chartTheme";
 import NetWorthTrendChart from "../NetWorthTrendChart";
-import { compactAmount, longDate, shortDate, withTime } from "../netWorthTrend";
-import { Amount, Badge, Button, Card, ChartLegend, EmptyState, Figure, FigureRow, PageHeader, money, number } from "../ui";
+import { compactAmount, longDate, monthLabel, shortDate, withTime } from "../netWorthTrend";
+import { Amount, Badge, Button, Card, ChartLegend, EmptyState, Figure, FigureRow, PageHeader, SectionTitle, money, number } from "../ui";
 
 const accountLabels: Record<string, string> = {
   bank: "銀行存款",
@@ -71,7 +67,7 @@ function RecentTransactions({ owner }: { owner: string }) {
   return (
     <Card className="p-4 sm:p-6" aria-label="最近交易">
       <div className="mb-1 flex items-center justify-between">
-        <h2 className="text-slate-400"><ReceiptText size={20} aria-hidden="true" /><span className="sr-only">最近交易</span></h2>
+        <SectionTitle>最近交易</SectionTitle>
         <Link to="/transactions" aria-label="全部交易" className="-mr-2 grid size-10 place-items-center rounded-full text-accent hover:bg-accent-soft"><ChevronRight size={20} aria-hidden="true" /></Link>
       </div>
       {recent.isPending ? (
@@ -112,7 +108,6 @@ export default function DashboardPage() {
   const [ownerFilter] = useOwnerFilter();
   const chartTheme = useChartTheme();
   const chartColors = chartTheme.categorical;
-  const barColors = chartTheme.bars ?? [chartTheme.ink, chartTheme.muted];
   const icons = useCategoryIcons();
   const colorOf = useCategoryColors();
   const dashboard = useQuery({
@@ -185,7 +180,7 @@ export default function DashboardPage() {
               <NetWorthTrendChart trend={data.net_worth_trend} />
             </Card>
 
-            <FigureRow label="本月收支" className="mb-0 grid-cols-2">
+            <FigureRow label="本月收支" className="figure-list mb-0 sm:grid-cols-2">
               <Figure icon={<IncomeIcon size={17} />} iconTone="green" label="本月收入" value={money(data.month_income)} />
               <Figure icon={<ExpenseIcon size={17} />} iconTone="red" label="本月支出" value={money(data.month_expense)} />
               <Figure
@@ -202,8 +197,8 @@ export default function DashboardPage() {
           <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-[1.35fr_1fr]">
             <Card className="p-4 sm:p-6">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-slate-400"><BarChart3 size={20} aria-hidden="true" /><span className="sr-only">近六個月現金流</span></h2>
-                <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: barColors[0] }, { name: "支出", color: barColors[1] }]} />
+                <SectionTitle>近六個月現金流</SectionTitle>
+                <ChartLegend className="ml-auto mr-3" items={[{ name: "收入", color: chartTheme.incomeBar }, { name: "支出", color: chartTheme.expenseBar }]} />
                 <Badge tone={saved ? "green" : "red"}>
                   {saved ? <TrendingUp size={16} aria-label="本月有結餘" /> : <TrendingDown size={16} aria-label="本月支出較高" />}
                 </Badge>
@@ -212,11 +207,11 @@ export default function DashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.cashflow_trend} barGap={6} accessibilityLayer={false}>
                     <CartesianGrid vertical={false} stroke={chartTheme.grid} />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={getAppStyle() ? (value) => `${Number(String(value).slice(5))}月` : undefined} />
-                    <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={getAppStyle() ? compactAmount : (value) => `${value / 1000}k`} />
-                    <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: "rgba(91, 108, 240, .06)" }} />
-                    <Bar dataKey="income" name="收入" fill={barColors[0]} radius={chartTheme.barRadius} maxBarSize={chartTheme.barWidth} />
-                    <Bar dataKey="expense" name="支出" fill={barColors[1]} radius={chartTheme.barRadius} maxBarSize={chartTheme.barWidth} />
+                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={monthLabel} />
+                    <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={compactAmount} />
+                    <Tooltip formatter={(value) => money(Number(value))} cursor={{ fill: chartTheme.cursor, opacity: 0.25 }} />
+                    <Bar dataKey="income" name="收入" fill={chartTheme.incomeBar} {...BAR_SHAPE} />
+                    <Bar dataKey="expense" name="支出" fill={chartTheme.expenseBar} {...BAR_SHAPE} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -228,8 +223,8 @@ export default function DashboardPage() {
           <div className="mt-3 sm:mt-4">
             <Card className="p-4 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <h2 className="text-slate-400"><LineChart size={20} aria-hidden="true" /><span className="sr-only">資產走勢圖</span></h2>
-                <ChartLegend items={[{ name: "總資產", color: chartTheme.ink }, { name: "淨資產", color: chartTheme.accent }, { name: "總負債", color: chartTheme.danger }]} />
+                <SectionTitle>資產與負債</SectionTitle>
+                <ChartLegend items={[{ name: "總資產", color: chartTheme.ink }, { name: "總負債", color: chartTheme.danger }]} />
               </div>
               {data.net_worth_trend.length ? (
                 <div className="mt-3 h-[190px] sm:h-[280px]">
@@ -251,7 +246,6 @@ export default function DashboardPage() {
                       />
                       <Tooltip labelFormatter={(value) => longDate(Number(value))} formatter={(value, name) => [money(Number(value)), name]} />
                       <Area type="monotone" dataKey="assets" name="總資產" stroke={chartTheme.ink} strokeWidth={2} fill="url(#assetTrendFill)" />
-                      <Area type="monotone" dataKey="net_worth" name="淨資產" stroke={chartTheme.accent} strokeWidth={2.2} fill="transparent" />
                       <Area type="monotone" dataKey="liabilities" name="總負債" stroke={chartTheme.danger} strokeWidth={2} strokeDasharray="5 5" fill="transparent" />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -268,7 +262,7 @@ export default function DashboardPage() {
 
           <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-2">
             <Card className="p-4 sm:p-6">
-              <h2 className="mb-3 text-slate-400"><PieIcon size={20} aria-hidden="true" /><span className="sr-only">資產配置</span></h2>
+              <SectionTitle className="mb-3">資產配置</SectionTitle>
               {data.allocation.length ? (
                 <>
                   <div className="mx-auto h-[180px] max-w-sm">
@@ -299,7 +293,7 @@ export default function DashboardPage() {
             </Card>
 
             <Card className="p-4 sm:p-6">
-              <h2 className="text-slate-400"><ChartBar size={20} aria-hidden="true" /><span className="sr-only">本月支出重點</span></h2>
+              <SectionTitle>本月支出重點</SectionTitle>
               {data.category_expenses.length ? (
                 <div className="mt-3 space-y-3">
                   {data.category_expenses.slice(0, 5).map((item) => {

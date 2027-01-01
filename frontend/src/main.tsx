@@ -8,8 +8,6 @@ import { APP_QUERY_GC_TIME, APP_QUERY_STALE_TIME } from "./appQueries";
 import { installMotion } from "./motion";
 import { applyTheme, getStoredTheme } from "./theme";
 import "./index.css";
-import "./styles.colors.css";
-import "./styles.css";
 
 applyTheme(getStoredTheme());
 installMotion();

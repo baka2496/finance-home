@@ -89,12 +89,15 @@ export const longDate = (ts: number) => {
 };
 
 /** 102,370 → "10.2萬"; 8,500 → "8.5k" — short labels for chart axes. */
+/** "2026-08" → "8月". */
+export const monthLabel = (month: string) => `${Number(month.slice(5, 7))}月`;
+
 export function compactAmount(value: number): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
   const trim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ""));
   if (abs >= 100_000_000) return `${sign}${trim(Math.round(abs / 10_000_000) / 10)}億`;
   if (abs >= 10_000) return `${sign}${trim(Math.round(abs / 1_000) / 10)}萬`;
-  if (abs >= 1_000) return `${sign}${trim(Math.round(abs / 100) / 10)}k`;
-  return `${sign}${Math.round(abs)}`;
+  // Written out below 1萬: "7.5k" next to "1.5萬" on one axis mixed two systems.
+  return `${sign}${Math.round(abs).toLocaleString("en-US")}`;
 }

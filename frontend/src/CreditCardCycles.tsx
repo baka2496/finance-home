@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { CalendarCheck, ChevronDown, CreditCard, ReceiptText, RotateCcw, Settings2 } from "lucide-react";
-import { Badge, Button, Card, Fact, money } from "./ui";
+import { Badge, Button, Card, Fact, SectionTitle, money } from "./ui";
 
 interface Bill {
   id?: number;
@@ -72,7 +72,7 @@ export default function CreditCardCycles({
 
   return (
     <Card className="mt-3 scroll-mt-24 px-4 py-1 sm:px-5" id="card-cycles">
-      <h2 className="sr-only">信用卡帳期與繳款</h2>
+      <SectionTitle className="pt-2.5">信用卡帳期與繳款</SectionTitle>
       <p className="sr-only">本期應繳以正式帳單為準；未收到帳單也可以記錄實際繳款。</p>
       {isError && (
         <div role="alert" className="flex min-h-11 items-center justify-between text-sm text-amber-700">
@@ -132,11 +132,11 @@ export default function CreditCardCycles({
                 <Link
                   to={`/transactions?account=${cycle.card_account_id}&month=all&search=&unclassified=0&excluded=0&page=1`}
                   aria-label="查看這張卡的消費"
-                  className="grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50"
+                  className="grid size-11 place-items-center rounded-full text-accent hover:bg-accent-soft"
                 >
                   <ReceiptText size={19} aria-hidden="true" />
                 </Link>
-                <Link to="/settings#email" aria-label="管理自動記帳" className="grid size-11 place-items-center rounded-full text-emerald-700 hover:bg-emerald-50">
+                <Link to="/settings#email" aria-label="管理自動記帳" className="grid size-11 place-items-center rounded-full text-accent hover:bg-accent-soft">
                   <Settings2 size={19} aria-hidden="true" />
                 </Link>
               </div>
