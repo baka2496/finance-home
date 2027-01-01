@@ -1,0 +1,20 @@
+// Cloudflare Workers hosts the frontend SPA and the hourly sync cron trigger.
+// Render's old 10-minute keep-warm ping is omitted because the backend runs on
+// the home PC via Tailscale Funnel and does not sleep like Render's free tier.
+{
+  "name": "caiwuju-finance-home",
+  "main": "frontend/cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "html_handling": "auto-trailing-slash"
+  },
+  "triggers": {
+    "crons": ["7 * * * *"]
+  },
+  "vars": {
+    "FINANCE_AUTOMATION_URL": "https://laptop-q0qe2uht.tail987823.ts.net"
+  }
+}

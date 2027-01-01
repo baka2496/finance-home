@@ -60,6 +60,8 @@ jobs:
         run: npm test
       - name: Type-check Netlify functions
         run: npx tsc -p netlify/tsconfig.json
+      - name: Type-check Cloudflare Worker
+        run: npx tsc -p cloudflare/tsconfig.json
       - name: Build
         run: npm run build
       - name: Check that the app can open without a network

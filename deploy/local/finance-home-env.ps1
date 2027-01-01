@@ -31,7 +31,8 @@ function Request-Setting([string]$Key, [bool]$Secret, [string]$Default = "", [st
   if (-not $settings.ContainsKey($Key) -and $Default) { Save-Setting $Key $Default }
 }
 
-$frontend = "https://caiwuju-finance-home.netlify.app"
+$frontend = "https://caiwuju-finance-home.baka9881.workers.dev"
+$defaultAllowedOrigins = "https://caiwuju-finance-home.baka9881.workers.dev,https://caiwuju-finance-home.netlify.app"
 Write-Host "Copy each value from Render > finance-home-api > Environment." -ForegroundColor Cyan
 Save-Setting "APP_MODE" "personal"
 Save-Setting "FINANCE_REQUIRE_AUTH" "true"
@@ -39,11 +40,11 @@ Request-Setting "FINANCE_DB_URL" $true
 Request-Setting "FINANCE_APP_PASSWORD" $true
 Request-Setting "FINANCE_CREDENTIAL_SECRET" $true "" "If Render has no FINANCE_CREDENTIAL_SECRET, leave empty and copy FINANCE_AUTH_SECRET below."
 Request-Setting "FINANCE_AUTH_SECRET" $true "" "Must match Render if FINANCE_CREDENTIAL_SECRET is empty (saved exchange keys use it)."
-Request-Setting "FINANCE_AUTOMATION_TOKEN" $true "" "Leave empty to create a new one (then set the same value on Netlify)."
+Request-Setting "FINANCE_AUTOMATION_TOKEN" $true "" "Leave empty to create a new one (then run deploy\cloudflare\sync-secrets.ps1)."
 Request-Setting "FINANCE_GOOGLE_CLIENT_ID" $false
 Request-Setting "FINANCE_GOOGLE_CLIENT_SECRET" $true
 Request-Setting "FINANCE_GOOGLE_REDIRECT_URI" $false
-Request-Setting "FINANCE_ALLOWED_ORIGINS" $false $frontend
+Request-Setting "FINANCE_ALLOWED_ORIGINS" $false $defaultAllowedOrigins
 Request-Setting "FINANCE_FRONTEND_URL" $false $frontend
 foreach ($generated in "FINANCE_AUTH_SECRET", "FINANCE_AUTOMATION_TOKEN") {
   if (-not $settings.ContainsKey($generated)) {

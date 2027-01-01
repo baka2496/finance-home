@@ -134,12 +134,13 @@ Binance bans by IP address, and Render's free plan shares outbound addresses wit
 
 `finance-home-update.timer` deploys `main` every 5 minutes, but only a commit whose GitHub CI passed, and rolls back if the health check fails. `finance-home-hourly-sync.timer` starts the hourly update at minute 7 on the VM itself. Open TCP 80 and 443 in the VCN security list as well; the script opens them in the VM's iptables.
 
-## Home PC backend (current, via Tailscale Funnel)
+## Home PC backend & Cloudflare Workers frontend (current)
 
-Since 2026-11-30 the backend runs on the owner's Windows PC while no Oracle VM is available. Binance sees the home IP. Tailscale Funnel publishes `127.0.0.1:8000` at `https://laptop-q0qe2uht.tail987823.ts.net` (HTTPS 443 only), and Netlify's `VITE_API_BASE_URL` and `FINANCE_AUTOMATION_URL` point there; the Netlify hourly sync still triggers the update. The site is offline whenever the PC is off or asleep.
+Since 2026-11-30 the backend runs on the owner's Windows PC while no Oracle VM is available. Binance sees the home IP. Tailscale Funnel publishes `127.0.0.1:8000` at `https://laptop-q0qe2uht.tail987823.ts.net` (HTTPS 443 only). Since 2027-01-01 the frontend SPA and hourly sync cron (`7 * * * *`) run on **Cloudflare Workers** (`https://caiwuju-finance-home.baka9881.workers.dev`, configured in `wrangler.jsonc` and `frontend/cloudflare/worker.ts`), with no 10-minute Render keep-warm ping needed because the home PC backend does not sleep. The site is offline whenever the PC is off or asleep.
 
-1. `deploy\local\finance-home-env.ps1` asks for each setting (secrets typed hidden) and saves them DPAPI-encrypted in `%LOCALAPPDATA%\FinanceHome\env.xml`. Render has no `FINANCE_CREDENTIAL_SECRET`, so `FINANCE_AUTH_SECRET` must be Render's value, or stored Binance keys cannot be decrypted. An empty `FINANCE_AUTOMATION_TOKEN` creates a new one; set the same value on Netlify.
+1. `deploy\local\finance-home-env.ps1` asks for each setting (secrets typed hidden) and saves them DPAPI-encrypted in `%LOCALAPPDATA%\FinanceHome\env.xml`. Render has no `FINANCE_CREDENTIAL_SECRET`, so `FINANCE_AUTH_SECRET` must be Render's value, or stored Binance keys cannot be decrypted. An empty `FINANCE_AUTOMATION_TOKEN` creates a new one; sync it to Cloudflare via `powershell -ExecutionPolicy Bypass -File deploy\cloudflare\sync-secrets.ps1`.
 2. `deploy\local\install.ps1` registers the `FinanceHome Backend` task (runs `run-backend.ps1`, which restarts uvicorn if it stops; it starts at logon, and again within 5 minutes if the script itself was closed) and turns on Funnel. Run it again after `install.ps1` changes. Logs are in `%LOCALAPPDATA%\FinanceHome`; `*.log.previous` is the run before the current one.
+3. Deploy the frontend and hourly cron from `frontend` with `npm run deploy` (which builds with `VITE_DEPLOYMENT=cloud`, `VITE_AUTH_REQUIRED=true`, and the backend URL from `wrangler.jsonc`, deploys via Wrangler, and runs `verify-cloudflare-deploy.mjs`). Legacy Netlify scripts remain under `npm run deploy:netlify` and `npm run verify:deploy:netlify`.
 
 ## Cloud login protection
 
